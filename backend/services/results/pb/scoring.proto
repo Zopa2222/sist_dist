@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package results;
+
+option python_generic_services = true;
+
+// ============================================
+// Scoring Service - For communication with Scoring
+// ============================================
+
+message GetScoresRequest {
+    repeated string gymnast_ids = 1;
+    string apparatus = 2;
+}
+
+message GetScoresResponse {
+    repeated ScoreInfo scores = 1;
+    bool success = 2;
+    string message = 3;
+}
+
+message ScoreInfo {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string created_at = 6;
+}
+
+message GetScoreByIdRequest {
+    string score_id = 1;
+}
+
+message GetScoreByIdResponse {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string created_at = 6;
+    bool success = 7;
+    string message = 8;
+}
+
+service ScoringService {
+    rpc GetScores (GetScoresRequest) returns (GetScoresResponse);
+    rpc GetScoreById (GetScoreByIdRequest) returns (GetScoreByIdResponse);
+}

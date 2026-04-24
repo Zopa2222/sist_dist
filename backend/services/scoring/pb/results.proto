@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package scoring;
+
+option go_package = "scoring-service/pb";
+
+// ============================================
+// Results Service - For receiving competition results
+// ============================================
+
+message CompetitionResult {
+    string result_id = 1;
+    string competition_id = 2;
+    string roster_id = 3;
+    string category = 4;
+    repeated gymnast_scores = 5;
+    double total_score = 6;
+    int32 rank = 7;
+    string timestamp = 8;
+}
+
+message gymnast_scores {
+    string gymnast_id = 1;
+    double execution_score = 2;
+    double difficulty_score = 3;
+    double final_score = 4;
+}
+
+message ResultNotification {
+    string result_id = 1;
+    string competition_id = 2;
+    string roster_id = 3;
+    double total_score = 4;
+    int32 rank = 5;
+    string timestamp = 6;
+}
+
+message ResultAcknowledgment {
+    bool success = 1;
+    string message = 2;
+}
+
+service ResultsNotificationService {
+    rpc NotifyResult (ResultNotification) returns (ResultAcknowledgment);
+}

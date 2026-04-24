@@ -1,0 +1,183 @@
+version: '3.8'
+
+services:
+  # ============================================
+  # Bases de Datos
+  # ============================================
+  user-db:
+    image: mysql:8.0
+    container_name: user-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-user_db}
+      MYSQL_USER: ${MYSQL_USER:-user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-pass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - user-db-data:/var/lib/mysql
+    networks:
+      - internal-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  roster-db:
+    image: mongo:7.0
+    container_name: roster-db
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDATABASE:-roster_db}
+    ports:
+      - "27017:27017"
+    volumes:
+      - roster-db-data:/data/db
+    networks:
+      - internal-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  scoring-db:
+    image: mongo:7.0
+    container_name: scoring-db
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDATABASE:-scoring_db}
+    ports:
+      - "27018:27017"
+    volumes:
+      - scoring-db-data:/data/db
+    networks:
+      - internal-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  results-db:
+    image: mongo:7.0
+    container_name: results-db
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDATABASE:-results_db}
+    ports:
+      - "27019:27017"
+    volumes:
+      - results-db-data:/data/db
+    networks:
+      - internal-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # Servicios de Aplicación
+  # ============================================
+  gateway:
+    build:
+      context: ./services/gateway
+      dockerfile: Dockerfile
+    container_name: gateway
+    environment:
+      PORT: ${GATEWAY_PORT:-8000}
+      GATEWAY_HOST: ${GATEWAY_HOST:-0.0.0.0}
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+    networks:
+      - internal-network
+    depends_on:
+      user-service:
+        condition: service_started
+      roster-service:
+        condition: service_started
+      scoring-service:
+        condition: service_started
+      results-service:
+        condition: service_started
+
+  user-service:
+    build:
+      context: ./services/user
+      dockerfile: Dockerfile
+    container_name: user-service
+    environment:
+      PORT: ${USER_PORT:-8001}
+      DB_HOST: user-db
+      DB_PORT: ${MYSQL_PORT:-3306}
+      DB_NAME: ${MYSQL_DATABASE:-user_db}
+      DB_USER: ${MYSQL_USER:-user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-pass}
+    networks:
+      - internal-network
+    depends_on:
+      user-db:
+        condition: service_healthy
+
+  roster-service:
+    build:
+      context: ./services/roster
+      dockerfile: Dockerfile
+    container_name: roster-service
+    environment:
+      PORT: ${ROSTER_PORT:-8002}
+      DB_HOST: roster-db
+      DB_PORT: ${MONGO_PORT:-27017}
+      DB_NAME: ${MONGO_INITDATABASE:-roster_db}
+    networks:
+      - internal-network
+    depends_on:
+      roster-db:
+        condition: service_healthy
+
+  scoring-service:
+    build:
+      context: ./services/scoring
+      dockerfile: Dockerfile
+    container_name: scoring-service
+    environment:
+      PORT: ${SCORING_PORT:-8003}
+      DB_HOST: scoring-db
+      DB_PORT: ${MONGO_PORT:-27017}
+      DB_NAME: ${MONGO_INITDATABASE:-scoring_db}
+    networks:
+      - internal-network
+    depends_on:
+      scoring-db:
+        condition: service_healthy
+
+  results-service:
+    build:
+      context: ./services/results
+      dockerfile: Dockerfile
+    container_name: results-service
+    environment:
+      PORT: ${RESULTS_PORT:-8004}
+      DB_HOST: results-db
+      DB_PORT: ${MONGO_PORT:-27017}
+      DB_NAME: ${MONGO_INITDATABASE:-results_db}
+    networks:
+      - internal-network
+    depends_on:
+      results-db:
+        condition: service_healthy
+
+# ============================================
+# Redes
+# ============================================
+networks:
+  internal-network:
+    driver: bridge
+
+# ============================================
+# Volúmenes
+# ============================================
+volumes:
+  user-db-data:
+  roster-db-data:
+  scoring-db-data:
+  results-db-data:

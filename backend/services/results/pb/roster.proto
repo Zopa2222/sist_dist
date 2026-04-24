@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package results;
+
+option python_generic_services = true;
+
+// ============================================
+// Roster Service - For communication with Roster
+// ============================================
+
+message RosterGymnastsRequest {
+    repeated string gymnast_ids = 1;
+}
+
+message RosterGymnastsResponse {
+    repeated GymnastInfo gymnasts = 1;
+    bool success = 2;
+    string message = 3;
+}
+
+message GymnastInfo {
+    string gymnast_id = 1;
+    string name = 2;
+    string club = 3;
+    string level = 4;
+    string created_at = 5;
+}
+
+message GetRosterRequest {
+    string roster_id = 1;
+}
+
+message GetRosterResponse {
+    string roster_id = 1;
+    string team_name = 2;
+    repeated string gymnast_ids = 3;
+    bool success = 4;
+    string message = 5;
+}
+
+service RosterService {
+    rpc GetRosterGymnasts (RosterGymnastsRequest) returns (RosterGymnastsResponse);
+    rpc GetRoster (GetRosterRequest) returns (GetRosterResponse);
+}

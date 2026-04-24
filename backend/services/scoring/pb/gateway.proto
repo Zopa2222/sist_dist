@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package scoring;
+
+option go_package = "scoring-service/pb";
+
+// ============================================
+// Gateway Service - For communication with Gateway
+// ============================================
+
+message GatewayHealthCheckRequest {}
+
+message GatewayHealthCheckResponse {
+    string status = 1;
+    string service = 2;
+}
+
+message GatewayStatusRequest {}
+
+message GatewayStatusResponse {
+    bool user_service_available = 1;
+    bool roster_service_available = 2;
+    bool scoring_service_available = 3;
+    bool results_service_available = 4;
+    bool success = 5;
+    string message = 6;
+}
+
+// Score notifications for Gateway
+message ScoreCreatedNotification {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string timestamp = 6;
+}
+
+message ScoreUpdatedNotification {
+    string score_id = 1;
+    double score = 2;
+    string timestamp = 3;
+}
+
+message ScoreDeletedNotification {
+    string score_id = 1;
+    string timestamp = 2;
+}
+
+service GatewayService {
+    rpc HealthCheck (GatewayHealthCheckRequest) returns (GatewayHealthCheckResponse);
+    rpc GetStatus (GatewayStatusRequest) returns (GatewayStatusResponse);
+    
+    // Score notifications
+    rpc NotifyScoreCreated (ScoreCreatedNotification) returns (GatewayHealthCheckResponse);
+    rpc NotifyScoreUpdated (ScoreUpdatedNotification) returns (GatewayHealthCheckResponse);
+    rpc NotifyScoreDeleted (ScoreDeletedNotification) returns (GatewayHealthCheckResponse);
+}

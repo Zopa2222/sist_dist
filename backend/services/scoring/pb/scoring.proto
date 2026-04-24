@@ -1,0 +1,102 @@
+syntax = "proto3";
+
+package scoring;
+
+option go_package = "scoring-service/pb";
+
+// ============================================
+// Scoring Service
+// ============================================
+
+message CreateScoreRequest {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string competition_id = 6;
+}
+
+message CreateScoreResponse {
+    string score_id = 1;
+    string gymnast_id = 2;
+    double score = 3;
+    bool success = 4;
+    string message = 5;
+}
+
+message GetScoreRequest {
+    string score_id = 1;
+}
+
+message GetScoreResponse {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string competition_id = 6;
+    string created_at = 7;
+    bool success = 8;
+    string message = 9;
+}
+
+message UpdateScoreRequest {
+    string score_id = 1;
+    double score = 2;
+}
+
+message UpdateScoreResponse {
+    string score_id = 1;
+    bool success = 2;
+    string message = 3;
+}
+
+message DeleteScoreRequest {
+    string score_id = 1;
+}
+
+message DeleteScoreResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+message GetScoresByGymnastRequest {
+    string gymnast_id = 1;
+}
+
+message GetScoresByGymnastResponse {
+    repeated ScoreInfo scores = 1;
+    bool success = 2;
+    string message = 3;
+}
+
+message GetScoresByCompetitionRequest {
+    string competition_id = 1;
+    string apparatus = 2;
+}
+
+message GetScoresByCompetitionResponse {
+    repeated ScoreInfo scores = 1;
+    bool success = 2;
+    string message = 3;
+}
+
+message ScoreInfo {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string competition_id = 6;
+    string created_at = 7;
+}
+
+service ScoringService {
+    rpc CreateScore (CreateScoreRequest) returns (CreateScoreResponse);
+    rpc GetScore (GetScoreRequest) returns (GetScoreResponse);
+    rpc UpdateScore (UpdateScoreRequest) returns (UpdateScoreResponse);
+    rpc DeleteScore (DeleteScoreRequest) returns (DeleteScoreResponse);
+    rpc GetScoresByGymnast (GetScoresByGymnastRequest) returns (GetScoresByGymnastResponse);
+    rpc GetScoresByCompetition (GetScoresByCompetitionRequest) returns (GetScoresByCompetitionResponse);
+}

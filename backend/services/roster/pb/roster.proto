@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package roster;
+
+option go_package = "roster-service/pb";
+
+// ============================================
+// Roster Service
+// ============================================
+
+message CreateRosterRequest {
+    string roster_id = 1;
+    string team_name = 2;
+    string club = 3;
+    string coach_id = 4;
+    repeated string gymnast_ids = 5;
+}
+
+message CreateRosterResponse {
+    string roster_id = 1;
+    string team_name = 2;
+    bool success = 3;
+    string message = 4;
+}
+
+message GetRosterRequest {
+    string roster_id = 1;
+}
+
+message GetRosterResponse {
+    string roster_id = 1;
+    string team_name = 2;
+    string club = 3;
+    string coach_id = 4;
+    repeated string gymnast_ids = 5;
+    string created_at = 6;
+    bool success = 7;
+    string message = 8;
+}
+
+message UpdateRosterRequest {
+    string roster_id = 1;
+    string team_name = 2;
+    string club = 3;
+    repeated string gymnast_ids = 4;
+}
+
+message UpdateRosterResponse {
+    string roster_id = 1;
+    bool success = 2;
+    string message = 3;
+}
+
+message DeleteRosterRequest {
+    string roster_id = 1;
+}
+
+message DeleteRosterResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+message ListRostersRequest {
+    int32 page = 1;
+    int32 page_size = 2;
+}
+
+message ListRostersResponse {
+    repeated RosterInfo rosters = 1;
+    int32 total = 2;
+    int32 page = 3;
+    int32 page_size = 4;
+    bool success = 5;
+    string message = 6;
+}
+
+message RosterInfo {
+    string roster_id = 1;
+    string team_name = 2;
+    string club = 3;
+    string coach_id = 4;
+    int32 gymnast_count = 5;
+    string created_at = 6;
+}
+
+service RosterService {
+    rpc CreateRoster (CreateRosterRequest) returns (CreateRosterResponse);
+    rpc GetRoster (GetRosterRequest) returns (GetRosterResponse);
+    rpc UpdateRoster (UpdateRosterRequest) returns (UpdateRosterResponse);
+    rpc DeleteRoster (DeleteRosterRequest) returns (DeleteRosterResponse);
+    rpc ListRosters (ListRostersRequest) returns (ListRostersResponse);
+}

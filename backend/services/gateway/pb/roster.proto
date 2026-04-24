@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package gateway;
+
+option python_generic_services = true;
+
+// ============================================
+// Roster Service protobuf
+// ============================================
+
+message RosterRequest {
+    string roster_id = 1;
+    string team_name = 2;
+    string gymnast_id = 3;
+}
+
+message RosterResponse {
+    string roster_id = 1;
+    string team_name = 2;
+    bool success = 3;
+    string message = 4;
+}
+
+message GetRosterRequest {
+    string roster_id = 1;
+}
+
+message GetRosterResponse {
+    string roster_id = 1;
+    string team_name = 2;
+    repeated string gymnast_ids = 3;
+    string created_at = 4;
+    bool success = 5;
+    string message = 6;
+}
+
+service RosterService {
+    rpc CreateRoster (RosterRequest) returns (RosterResponse);
+    rpc GetRoster (GetRosterRequest) returns (GetRosterResponse);
+}

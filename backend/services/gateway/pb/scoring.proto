@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package gateway;
+
+option python_generic_services = true;
+
+// ============================================
+// Scoring Service protobuf
+// ============================================
+
+message ScoringRequest {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+}
+
+message ScoringResponse {
+    string score_id = 1;
+    string gymnast_id = 2;
+    double score = 3;
+    bool success = 4;
+    string message = 5;
+}
+
+message GetScoreRequest {
+    string score_id = 1;
+}
+
+message GetScoreResponse {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string created_at = 6;
+    bool success = 7;
+    string message = 8;
+}
+
+service ScoringService {
+    rpc CreateScore (ScoringRequest) returns (ScoringResponse);
+    rpc GetScore (GetScoreRequest) returns (GetScoreResponse);
+}
