@@ -24,6 +24,8 @@ build/
 *.out
 go-bindata
 vendor/
+*-service
+_service
 
 # IDE
 .idea/
