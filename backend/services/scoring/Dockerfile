@@ -6,8 +6,8 @@ WORKDIR /app
 RUN apk add --no-cache protobuf-dev
 
 # Copy go mod files
-COPY go.mod go.sum ./
-RUN go mod download
+COPY go.mod ./
+RUN go mod tidy
 
 # Copy source
 COPY . .
