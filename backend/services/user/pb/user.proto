@@ -51,9 +51,17 @@ message GetUserResponse {
     string username = 5;
 }
 
+message ServiceStatusRequest {}
+
+message ServiceStatusResponse {
+    bool active = 1;
+    string status = 2;
+}
+
 service UserService {
     rpc RegisterUser (RegisterUserRequest) returns (RegisterUserResponse);
     rpc DeactivateAllUsers (DeactivateAllUsersRequest) returns (DeactivateAllUsersResponse);
     rpc Login (LoginRequest) returns (LoginResponse);
     rpc GetUser (GetUserRequest) returns (GetUserResponse);
+    rpc ServiceStatus (ServiceStatusRequest) returns (ServiceStatusResponse);
 }
