@@ -1,4 +1,4 @@
-FROM golang:1.21-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
@@ -7,7 +7,8 @@ RUN apk add --no-cache protobuf-dev
 
 # Copy go mod files
 COPY go.mod ./
-RUN go mod tidy
+COPY go.sum ./
+RUN go mod download
 
 # Copy source
 COPY . .
@@ -27,7 +28,7 @@ RUN apk add --no-cache ca-certificates
 COPY --from=builder /scoring-service .
 
 # Expose port
-EXPOSE 8003
+EXPOSE 50051
 
 # Run
 CMD ["./scoring-service"]

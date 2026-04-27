@@ -140,10 +140,12 @@ services:
       dockerfile: Dockerfile
     container_name: scoring-service
     environment:
-      PORT: ${SCORING_PORT:-8003}
+      PORT: ${SCORING_PORT:-50051}
       DB_HOST: scoring-db
       DB_PORT: ${MONGO_PORT:-27017}
       DB_NAME: ${MONGO_INITDATABASE:-scoring_db}
+    ports:
+      - "8003:50051"
     networks:
       - internal-network
     depends_on:
