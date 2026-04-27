@@ -8,6 +8,7 @@ import (
 	pb "scoring-service/pb"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
 )
 
 type server struct {
@@ -37,6 +38,8 @@ func main() {
 
 	// 🔥 AQUÍ conectas tu implementación con gRPC
 	pb.RegisterScoringServiceServer(srv, &server{})
+
+	reflection.Register(srv)
 
 	log.Println("Servidor corriendo en :50051")
 
