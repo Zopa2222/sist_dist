@@ -47,6 +47,111 @@ message RosterDeletedNotification {
     string timestamp = 2;
 }
 
+// Gymnast
+
+message GetGymnastRoleByRutRequest {
+    string rut = 1;
+    string brevet_id = 2;
+}
+
+message GetGymnastRoleByRutResponse {
+    string role = 1;
+}
+
+message CreateGymnastRequest {
+    string name = 1;
+    string rut = 2;
+    string club = 3;
+    string category_id = 4;
+}
+
+message CreateGymnastResponse {
+    string gymnast_id = 1;
+}
+
+message UpdateGymnastRequest {
+    string gymnast_id = 1;
+    string name = 2;
+    string club = 3;
+    string category_id = 4;
+}
+
+message UpdateGymnastResponse {
+    bool ok = 1;
+}
+
+message DeleteGymnastRequest {
+    string gymnast_id = 1;
+}
+
+message DeleteGymnastResponse {
+    bool ok = 1;
+}
+
+// Championship
+
+message CreateChampionshipRequest {
+    string name = 1;
+}
+
+message CreateChampionshipResponse {
+    string championship_id = 1;
+}
+
+message GetCategoriesByChampionshipRequest {
+    string championship_id = 1;
+}
+
+message GetCategoriesByChampionshipResponse {
+    repeated string categories = 1;
+}
+
+// Judges
+
+message Judge {
+    string judge_id = 1;
+    string rut = 2;
+    string role = 3;
+    string banca = 4;
+}
+
+message GetJudgesByChampionshipRequest {
+    string championship_id = 1;
+}
+
+message GetJudgesByChampionshipResponse {
+    repeated Judge judges = 1;
+}
+
+message CreateJudgeRequest {
+    string rut = 1;
+    string role = 2;
+    string banca = 3;
+    string championship_id = 4;
+}
+
+message CreateJudgeResponse {
+    string judge_id = 1;
+}
+
+message UpdateJudgeRequest {
+    string judge_id = 1;
+    string role = 2;
+    string banca = 3;
+}
+
+message UpdateJudgeResponse {
+    bool ok = 1;
+}
+
+message DeleteJudgeRequest {
+    string judge_id = 1;
+}
+
+message DeleteJudgeResponse {
+    bool ok = 1;
+}
+
 service GatewayService {
     rpc HealthCheck (GatewayHealthCheckRequest) returns (GatewayHealthCheckResponse);
     rpc GetStatus (GatewayStatusRequest) returns (GatewayStatusResponse);
@@ -55,4 +160,20 @@ service GatewayService {
     rpc NotifyRosterCreated (RosterCreatedNotification) returns (GatewayHealthCheckResponse);
     rpc NotifyRosterUpdated (RosterUpdatedNotification) returns (GatewayHealthCheckResponse);
     rpc NotifyRosterDeleted (RosterDeletedNotification) returns (GatewayHealthCheckResponse);
+
+    // Gymnast
+    rpc GetGymnastRoleByRut (GetGymnastRoleByRutRequest) returns (GetGymnastRoleByRutResponse);
+    rpc CreateGymnast (CreateGymnastRequest) returns (CreateGymnastResponse);
+    rpc UpdateGymnast (UpdateGymnastRequest) returns (UpdateGymnastResponse);
+    rpc DeleteGymnast (DeleteGymnastRequest) returns (DeleteGymnastResponse);
+
+    // Championship
+    rpc CreateChampionship (CreateChampionshipRequest) returns (CreateChampionshipResponse);
+    rpc GetCategoriesByChampionship (GetCategoriesByChampionshipRequest) returns (GetCategoriesByChampionshipResponse);
+
+    // Judges
+    rpc GetJudgesByChampionship (GetJudgesByChampionshipRequest) returns (GetJudgesByChampionshipResponse);
+    rpc CreateJudge (CreateJudgeRequest) returns (CreateJudgeResponse);
+    rpc UpdateJudge (UpdateJudgeRequest) returns (UpdateJudgeResponse);
+    rpc DeleteJudge (DeleteJudgeRequest) returns (DeleteJudgeResponse);
 }
