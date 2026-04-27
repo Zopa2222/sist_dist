@@ -2,67 +2,45 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"net"
-	"os"
-	"os/signal"
-	"syscall"
+
+	pb "scoring-service/pb"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/health/grpc_health_v1"
-	"google.golang.org/grpc/reflection"
-)
-
-const (
-	ServiceName = "scoring-service"
-	Version    = "1.0.0"
 )
 
 type server struct {
-	grpc_health_v1.UnimplementedHealthServer
+	pb.UnimplementedScoringServiceServer
 }
 
-func (s *server) HealthCheck(ctx context.Context, req *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {
-	return &grpc_health_v1.HealthCheckResponse{
-		Status: grpc_health_v1.HealthCheckResponse_SERVING,
+// IMPLEMENTAS un método de tu proto
+func (s *server) StoreScore(
+	ctx context.Context,
+	req *pb.StoreScoreRequest,
+) (*pb.StoreScoreResponse, error) {
+
+	log.Println("StoreScore llamado:", req)
+
+	return &pb.StoreScoreResponse{
+		Ok: true,
 	}, nil
 }
 
-func (s *server) Watch(req *grpc_health_v1.HealthCheckRequest, stream grpc_health_v1.Health_WatchServer) error {
-	return nil
-}
-
 func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8003"
-	}
-
- lis, err := net.Listen("tcp", ":"+port)
+	lis, err := net.Listen("tcp", ":50051")
 	if err != nil {
-		log.Fatalf("failed to listen: %v", err)
+		log.Fatalf("error: %v", err)
 	}
 
-	s := grpc.NewServer()
-	grpc_health_v1.RegisterHealthServer(s, &server{})
-	reflection.Register(s)
+	srv := grpc.NewServer()
 
-	log.Printf("%s v%s starting on port %s", ServiceName, Version, port)
+	// 🔥 AQUÍ conectas tu implementación con gRPC
+	pb.RegisterScoringServiceServer(srv, &server{})
 
-	// Handle shutdown
-	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	log.Println("Servidor corriendo en :50051")
 
-	go func() {
-		<-sigCh
-		log.Println("shutting down...")
-		s.GracefulStop()
-	}()
-
-	if err := s.Serve(lis); err != nil {
-		log.Fatalf("failed to serve: %v", err)
+	if err := srv.Serve(lis); err != nil {
+		log.Fatalf("error: %v", err)
 	}
-
-	fmt.Println("Scoring service stopped")
 }
