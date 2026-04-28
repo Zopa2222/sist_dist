@@ -1,4 +1,4 @@
-FROM golang:1.21-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
@@ -7,7 +7,8 @@ RUN apk add --no-cache protobuf-dev
 
 # Copy go mod files
 COPY go.mod ./
-RUN go mod tidy
+COPY go.sum ./
+RUN go mod download
 
 # Copy source
 COPY . .
@@ -23,8 +24,13 @@ WORKDIR /app
 # Install dependencies
 RUN apk add --no-cache ca-certificates
 
+# Create non-root user
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
 # Copy binary
 COPY --from=builder /roster-service .
+
+USER appuser
 
 # Expose port
 EXPOSE 8002

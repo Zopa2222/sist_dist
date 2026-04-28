@@ -24,11 +24,16 @@ WORKDIR /app
 # Install dependencies
 RUN apk add --no-cache ca-certificates
 
+# Create non-root user
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
 # Copy binary
 COPY --from=builder /scoring-service .
 
+USER appuser
+
 # Expose port
-EXPOSE 50051
+EXPOSE 8003
 
 # Run
 CMD ["./scoring-service"]

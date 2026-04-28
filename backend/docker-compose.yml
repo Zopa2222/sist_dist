@@ -2,24 +2,38 @@ version: '3.8'
 
 services:
   # ============================================
-  # Bases de Datos
+  # Bases de Datos (todas MongoDB)
   # ============================================
-  user-db:
-    image: mysql:8.0
-    container_name: user-db
+  gateway-db:
+    image: mongo:7.0
+    container_name: gateway-db
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-user_db}
-      MYSQL_USER: ${MYSQL_USER:-user}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-pass}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_GATEWAY:-gateway_db}
     ports:
-      - "3306:3306"
+      - "27020:27017"
     volumes:
-      - user-db-data:/var/lib/mysql
+      - gateway-db-data:/data/db
     networks:
       - internal-network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  user-db:
+    image: mongo:7.0
+    container_name: user-db
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_USER:-user_db}
+    ports:
+      - "27021:27017"
+    volumes:
+      - user-db-data:/data/db
+    networks:
+      - internal-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
       interval: 10s
       timeout: 5s
       retries: 5
@@ -28,7 +42,7 @@ services:
     image: mongo:7.0
     container_name: roster-db
     environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDATABASE:-roster_db}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_ROSTER:-roster_db}
     ports:
       - "27017:27017"
     volumes:
@@ -45,7 +59,7 @@ services:
     image: mongo:7.0
     container_name: scoring-db
     environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDATABASE:-scoring_db}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_SCORING:-scoring_db}
     ports:
       - "27018:27017"
     volumes:
@@ -62,7 +76,7 @@ services:
     image: mongo:7.0
     container_name: results-db
     environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDATABASE:-results_db}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_RESULTS:-results_db}
     ports:
       - "27019:27017"
     volumes:
@@ -86,19 +100,22 @@ services:
     environment:
       PORT: ${GATEWAY_PORT:-8000}
       GATEWAY_HOST: ${GATEWAY_HOST:-0.0.0.0}
+      DB_HOST: gateway-db
+      DB_PORT: ${MONGO_PORT:-27017}
+      DB_NAME: ${MONGO_INITDB_GATEWAY:-gateway_db}
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
     networks:
       - internal-network
     depends_on:
-      user-service:
-        condition: service_started
-      roster-service:
-        condition: service_started
-      scoring-service:
-        condition: service_started
-      results-service:
-        condition: service_started
+      gateway-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
   user-service:
     build:
@@ -108,15 +125,21 @@ services:
     environment:
       PORT: ${USER_PORT:-8001}
       DB_HOST: user-db
-      DB_PORT: ${MYSQL_PORT:-3306}
-      DB_NAME: ${MYSQL_DATABASE:-user_db}
-      DB_USER: ${MYSQL_USER:-user}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-pass}
+      DB_PORT: ${MONGO_PORT:-27017}
+      DB_NAME: ${MONGO_INITDB_USER:-user_db}
+    ports:
+      - "${USER_PORT:-8001}:8001"
     networks:
       - internal-network
     depends_on:
       user-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
   roster-service:
     build:
@@ -127,7 +150,9 @@ services:
       PORT: ${ROSTER_PORT:-8002}
       DB_HOST: roster-db
       DB_PORT: ${MONGO_PORT:-27017}
-      DB_NAME: ${MONGO_INITDATABASE:-roster_db}
+      DB_NAME: ${MONGO_INITDB_ROSTER:-roster_db}
+    ports:
+      - "${ROSTER_PORT:-8002}:8002"
     networks:
       - internal-network
     depends_on:
@@ -140,12 +165,12 @@ services:
       dockerfile: Dockerfile
     container_name: scoring-service
     environment:
-      PORT: ${SCORING_PORT:-50051}
+      PORT: ${SCORING_PORT:-8003}
       DB_HOST: scoring-db
       DB_PORT: ${MONGO_PORT:-27017}
-      DB_NAME: ${MONGO_INITDATABASE:-scoring_db}
+      DB_NAME: ${MONGO_INITDB_SCORING:-scoring_db}
     ports:
-      - "8003:50051"
+      - "8003:8003"
     networks:
       - internal-network
     depends_on:
@@ -161,16 +186,24 @@ services:
       PORT: ${RESULTS_PORT:-8004}
       DB_HOST: results-db
       DB_PORT: ${MONGO_PORT:-27017}
-      DB_NAME: ${MONGO_INITDATABASE:-results_db}
+      DB_NAME: ${MONGO_INITDB_RESULTS:-results_db}
+    ports:
+      - "${RESULTS_PORT:-8004}:8004"
     networks:
       - internal-network
     depends_on:
       results-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8004/health')\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
-# ============================================
-# Redes
-# ============================================
+  # ============================================
+  # Redes
+  # ============================================
 networks:
   internal-network:
     driver: bridge
@@ -179,6 +212,7 @@ networks:
 # Volúmenes
 # ============================================
 volumes:
+  gateway-db-data:
   user-db-data:
   roster-db-data:
   scoring-db-data:
