@@ -22,18 +22,21 @@ services:
       retries: 5
 
   user-db:
-    image: mongo:7.0
+    image: mysql:8.0
     container_name: user-db
     environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDB_USER:-user_db}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-user_db}
+      MYSQL_USER: ${MYSQL_USER:-user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-pass}
     ports:
-      - "27021:27017"
+      - "3306:3306"
     volumes:
-      - user-db-data:/data/db
+      - user-db-data:/var/lib/mysql
     networks:
       - internal-network
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -125,8 +128,8 @@ services:
     environment:
       PORT: ${USER_PORT:-8001}
       DB_HOST: user-db
-      DB_PORT: ${MONGO_PORT:-27017}
-      DB_NAME: ${MONGO_INITDB_USER:-user_db}
+      DB_PORT: ${MYSQL_PORT:-3306}
+      DB_NAME: ${MYSQL_DATABASE:-user_db}
     ports:
       - "${USER_PORT:-8001}:8001"
     networks:
