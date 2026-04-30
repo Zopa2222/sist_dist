@@ -1,44 +1,73 @@
 syntax = "proto3";
 
-package results;
+package roster;
 
-option python_generic_services = true;
 
 // ============================================
-// Roster Service - For communication with Roster
+// Roster Service — Client stub for results-service
+// Subset of roster-service contract needed by results-service.
 // ============================================
 
-message RosterGymnastsRequest {
-    repeated string gymnast_ids = 1;
-}
-
-message RosterGymnastsResponse {
-    repeated GymnastInfo gymnasts = 1;
-    bool success = 2;
-    string message = 3;
-}
+/* ─────────────────────────────
+ ENTITIES
+ ───────────────────────────── */
 
 message GymnastInfo {
-    string gymnast_id = 1;
-    string name = 2;
-    string club = 3;
-    string level = 4;
-    string created_at = 5;
+  string gymnast_rut = 1;
+  string name        = 2;
+  string club        = 3;
+  int32  order       = 4;
 }
 
-message GetRosterRequest {
-    string roster_id = 1;
+/* ─────────────────────────────
+ GET GYMNASTS BY CATEGORY
+ ───────────────────────────── */
+
+message GetGymnastsByCategoryRequest {
+  string championship_id = 1;
+  string category        = 2;
 }
 
-message GetRosterResponse {
-    string roster_id = 1;
-    string team_name = 2;
-    repeated string gymnast_ids = 3;
-    bool success = 4;
-    string message = 5;
+message GetGymnastsByCategoryResponse {
+  repeated GymnastInfo gymnasts = 1;
 }
+
+/* ─────────────────────────────
+ GET CATEGORIES BY CHAMPIONSHIP
+ ───────────────────────────── */
+
+message GetCategoriesByChampionshipRequest {
+  string championship_id = 1;
+}
+
+message GetCategoriesByChampionshipResponse {
+  repeated string categories = 1;
+}
+
+/* ─────────────────────────────
+ GET ACTIVE CHAMPIONSHIP
+ ───────────────────────────── */
+
+message GetActiveChampionshipRequest {}
+
+message GetActiveChampionshipResponse {
+  string championship_id = 1;
+  string name            = 2;
+  string date            = 3;
+}
+
+/* ─────────────────────────────
+ SERVICE
+ ───────────────────────────── */
 
 service RosterService {
-    rpc GetRosterGymnasts (RosterGymnastsRequest) returns (RosterGymnastsResponse);
-    rpc GetRoster (GetRosterRequest) returns (GetRosterResponse);
+
+  rpc GetGymnastsByCategory (GetGymnastsByCategoryRequest)
+  returns (GetGymnastsByCategoryResponse);
+
+  rpc GetCategoriesByChampionship (GetCategoriesByChampionshipRequest)
+  returns (GetCategoriesByChampionshipResponse);
+
+  rpc GetActiveChampionship (GetActiveChampionshipRequest)
+  returns (GetActiveChampionshipResponse);
 }

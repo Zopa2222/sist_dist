@@ -75,22 +75,7 @@ services:
       timeout: 5s
       retries: 5
 
-  results-db:
-    image: mongo:7.0
-    container_name: results-db
-    environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDB_RESULTS:-results_db}
-    ports:
-      - "27019:27017"
-    volumes:
-      - results-db-data:/data/db
-    networks:
-      - internal-network
-    healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
-      interval: 10s
-      timeout: 5s
-      retries: 5
+
 
   # ============================================
   # Servicios de Aplicación
@@ -186,23 +171,18 @@ services:
       dockerfile: Dockerfile
     container_name: results-service
     environment:
-      PORT: ${RESULTS_PORT:-8004}
-      DB_HOST: results-db
-      DB_PORT: ${MONGO_PORT:-27017}
-      DB_NAME: ${MONGO_INITDB_RESULTS:-results_db}
+      GRPC_PORT: ${RESULTS_PORT:-50054}
+      SCORING_SERVICE_HOST: scoring-service
+      SCORING_SERVICE_PORT: 50051
+      ROSTER_SERVICE_HOST: roster-service
+      ROSTER_SERVICE_PORT: 50052
     ports:
-      - "${RESULTS_PORT:-8004}:8004"
+      - "${RESULTS_PORT:-50054}:50054"
     networks:
       - internal-network
     depends_on:
-      results-db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8004/health')\""]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 15s
+      - scoring-service
+      - roster-service
 
   # ============================================
   # Redes
@@ -218,5 +198,4 @@ volumes:
   gateway-db-data:
   user-db-data:
   roster-db-data:
-  scoring-db-data:
-  results-db-data:
+  scoring-db-data:

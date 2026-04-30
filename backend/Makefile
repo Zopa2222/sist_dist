@@ -55,6 +55,5 @@ proto-scoring:
 
 proto-results:
 	cd services/results && python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. pb/results.proto
-	cd services/results && python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. pb/gateway.proto
-	cd services/results && python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. pb/roster.proto
 	cd services/results && python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. pb/scoring.proto
+	cd services/results && python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. pb/roster.proto

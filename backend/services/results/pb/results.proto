@@ -2,103 +2,168 @@ syntax = "proto3";
 
 package results;
 
-option python_generic_services = true;
 
 // ============================================
-// Results Service
+// Results Service — Spec v2 §5.5
+// Publicación/privatización de resultados,
+// rankings y exportación de reportes.
 // ============================================
 
-message CreateResultsRequest {
-    string result_id = 1;
-    string gymnast_id = 2;
-    string apparatus = 3;
-    double final_score = 4;
-    string competition_id = 5;
-    int32 rank = 6;
+/* ─────────────────────────────
+ PUBLISH / PRIVATE
+ ───────────────────────────── */
+
+// Marca una gimnasta como pública
+message PublishOneRequest {
+  string championship = 1;
+  string category     = 2;
+  string gymnast_rut  = 3;
 }
 
-message CreateResultsResponse {
-    string result_id = 1;
-    string gymnast_id = 2;
-    double final_score = 3;
-    int32 rank = 4;
-    bool success = 5;
-    string message = 6;
+message PublishOneResponse {
+  bool ok = 1;
 }
 
-message GetResultsRequest {
-    string result_id = 1;
+// Marca una gimnasta como privada
+message PrivateOneRequest {
+  string championship = 1;
+  string category     = 2;
+  string gymnast_rut  = 3;
 }
 
-message GetResultsResponse {
-    string result_id = 1;
-    string gymnast_id = 2;
-    string apparatus = 3;
-    double final_score = 4;
-    int32 rank = 5;
-    string competition_id = 6;
-    string created_at = 7;
-    bool success = 8;
-    string message = 9;
+message PrivateOneResponse {
+  bool ok = 1;
 }
 
-message UpdateResultsRequest {
-    string result_id = 1;
-    double final_score = 2;
-    int32 rank = 3;
+// Publica todas las gimnastas del campeonato
+message PublishAllRequest {
+  string championship = 1;
 }
 
-message UpdateResultsResponse {
-    string result_id = 1;
-    bool success = 2;
-    string message = 3;
+message PublishAllResponse {
+  bool  ok       = 1;
+  int32 affected = 2;
 }
 
-message DeleteResultsRequest {
-    string result_id = 1;
+/* ─────────────────────────────
+ PUBLISH CATEGORY SCORES (vista pública)
+ ───────────────────────────── */
+
+message PublishCategoryRequest {
+  string championship = 1;
+  string category     = 2;
 }
 
-message DeleteResultsResponse {
-    bool success = 1;
-    string message = 2;
+message PublicGymnastScore {
+  string name      = 1;
+  string club      = 2;
+  int32  order     = 3;
+  double db        = 4;
+  double da        = 5;
+  double descuento = 6;
+  double total     = 7;
 }
 
-message GetResultsByCompetitionRequest {
-    string competition_id = 1;
-    string apparatus = 2;
+message PublishCategoryResponse {
+  repeated PublicGymnastScore gymnasts = 1;
 }
 
-message GetResultsByCompetitionResponse {
-    repeated ResultsInfo results = 1;
-    bool success = 2;
-    string message = 3;
+/* ─────────────────────────────
+ CHAMPIONSHIP RANKING (admin)
+ ───────────────────────────── */
+
+message ChampionshipRankingRequest {
+  string championship = 1;
 }
 
-message GetResultsByGymnastRequest {
-    string gymnast_id = 1;
+message RankedGymnast {
+  int32           position  = 1;
+  string          name      = 2;
+  string          club      = 3;
+  double          db        = 4;
+  double          da        = 5;
+  repeated double a         = 6;
+  repeated double e         = 7;
+  double          descuento = 8;
+  double          total     = 9;
 }
 
-message GetResultsByGymnastResponse {
-    repeated ResultsInfo results = 1;
-    bool success = 2;
-    string message = 3;
+message CategoryRanking {
+  string                 category = 1;
+  repeated RankedGymnast gymnasts = 2;
 }
 
-message ResultsInfo {
-    string result_id = 1;
-    string gymnast_id = 2;
-    string apparatus = 3;
-    double final_score = 4;
-    int32 rank = 5;
-    string competition_id = 6;
-    string created_at = 7;
+message ChampionshipRankingResponse {
+  repeated CategoryRanking categories = 1;
 }
+
+/* ─────────────────────────────
+ DAY RANKING (por categoría)
+ ───────────────────────────── */
+
+message DayRankingRequest {
+  string championship = 1;
+  string category     = 2;
+}
+
+message DayRankedGymnast {
+  int32  position = 1;
+  string name     = 2;
+  string club     = 3;
+  double total    = 4;
+  bool   is_top8  = 5;
+}
+
+message DayRankingResponse {
+  repeated DayRankedGymnast gymnasts = 1;
+}
+
+/* ─────────────────────────────
+ EXPORT REPORT
+ ───────────────────────────── */
+
+message ExportReportRequest {
+  string championship = 1;
+  string scope        = 2;  // "day" o "championship"
+  string format       = 3;  // "xlsx" o "pdf"
+}
+
+message ExportReportResponse {
+  bytes  file_bytes = 1;
+  string filename   = 2;
+}
+
+/* ─────────────────────────────
+ SERVICE
+ ───────────────────────────── */
 
 service ResultsService {
-    rpc CreateResults (CreateResultsRequest) returns (CreateResultsResponse);
-    rpc GetResults (GetResultsRequest) returns (GetResultsResponse);
-    rpc UpdateResults (UpdateResultsRequest) returns (UpdateResultsResponse);
-    rpc DeleteResults (DeleteResultsRequest) returns (DeleteResultsResponse);
-    rpc GetResultsByCompetition (GetResultsByCompetitionRequest) returns (GetResultsByCompetitionResponse);
-    rpc GetResultsByGymnast (GetResultsByGymnastRequest) returns (GetResultsByGymnastResponse);
+
+  // Publicar una gimnasta
+  rpc PublishOneScore (PublishOneRequest)
+  returns (PublishOneResponse);
+
+  // Privatizar una gimnasta
+  rpc PrivateOneScore (PrivateOneRequest)
+  returns (PrivateOneResponse);
+
+  // Publicar todas las gimnastas del campeonato
+  rpc PublishAllScores (PublishAllRequest)
+  returns (PublishAllResponse);
+
+  // Obtener puntajes públicos de una categoría
+  rpc PublishCategoryScores (PublishCategoryRequest)
+  returns (PublishCategoryResponse);
+
+  // Ranking completo del campeonato (admin)
+  rpc ChampionshipRanking (ChampionshipRankingRequest)
+  returns (ChampionshipRankingResponse);
+
+  // Ranking del día por categoría
+  rpc GetDayRanking (DayRankingRequest)
+  returns (DayRankingResponse);
+
+  // Exportar reporte (xlsx / pdf)
+  rpc ExportReport (ExportReportRequest)
+  returns (ExportReportResponse);
 }

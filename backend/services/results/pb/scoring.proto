@@ -1,49 +1,113 @@
 syntax = "proto3";
 
-package results;
+package scoring;
 
-option python_generic_services = true;
 
 // ============================================
-// Scoring Service - For communication with Scoring
+// Scoring Service — Client stub for results-service
+// Subset of scoring-service contract needed by results-service.
 // ============================================
 
-message GetScoresRequest {
-    repeated string gymnast_ids = 1;
-    string apparatus = 2;
+/* ─────────────────────────────
+ ENTITIES
+ ───────────────────────────── */
+
+message Score {
+  string          gymnast_rut = 1;
+  double          db          = 2;
+  double          da          = 3;
+  repeated double a           = 4;
+  repeated double e           = 5;
+  double          descuento   = 6;
+  double          total       = 7;
 }
 
-message GetScoresResponse {
-    repeated ScoreInfo scores = 1;
-    bool success = 2;
-    string message = 3;
+message PublicScore {
+  string gymnast_rut = 1;
+  double db          = 2;
+  double da          = 3;
+  double descuento   = 4;
+  double total       = 5;
 }
 
-message ScoreInfo {
-    string score_id = 1;
-    string gymnast_id = 2;
-    string apparatus = 3;
-    double score = 4;
-    string judge_id = 5;
-    string created_at = 6;
+/* ─────────────────────────────
+ GET FINAL RESULTS
+ ───────────────────────────── */
+
+message GetFinalResultsRequest {
+  string championship = 1;
+  string category     = 2;
 }
 
-message GetScoreByIdRequest {
-    string score_id = 1;
+message GetFinalResultsResponse {
+  string         championship = 1;
+  string         category     = 2;
+  repeated Score scores       = 3;
 }
 
-message GetScoreByIdResponse {
-    string score_id = 1;
-    string gymnast_id = 2;
-    string apparatus = 3;
-    double score = 4;
-    string judge_id = 5;
-    string created_at = 6;
-    bool success = 7;
-    string message = 8;
+/* ─────────────────────────────
+ PUBLIC / PRIVATE
+ ───────────────────────────── */
+
+message SetPublicGymnastRequest {
+  string championship = 1;
+  string category     = 2;
+  string gymnast_rut  = 3;
 }
+
+message SetPrivateGymnastRequest {
+  string championship = 1;
+  string category     = 2;
+  string gymnast_rut  = 3;
+}
+
+message SetGymnastVisibilityResponse {
+  string gymnast_rut = 1;
+  string updated_at  = 2;
+  bool   is_public   = 3;
+}
+
+message SetPublicAllGymnastsRequest {
+  string championship = 1;
+}
+
+message SetPublicAllGymnastsResponse {
+  bool ok = 1;
+}
+
+/* ─────────────────────────────
+ PUBLIC RESULTS
+ ───────────────────────────── */
+
+message GetPublicResultsRequest {
+  string championship = 1;
+  string category     = 2;
+}
+
+message GetPublicResultsResponse {
+  string               championship = 1;
+  string               category     = 2;
+  repeated PublicScore scores       = 3;
+}
+
+/* ─────────────────────────────
+ SERVICE
+ ───────────────────────────── */
 
 service ScoringService {
-    rpc GetScores (GetScoresRequest) returns (GetScoresResponse);
-    rpc GetScoreById (GetScoreByIdRequest) returns (GetScoreByIdResponse);
+
+  rpc GetFinalResults (GetFinalResultsRequest)
+  returns (GetFinalResultsResponse);
+
+  rpc SetPublicGymnast (SetPublicGymnastRequest)
+  returns (SetGymnastVisibilityResponse);
+
+  rpc SetPrivateGymnast (SetPrivateGymnastRequest)
+  returns (SetGymnastVisibilityResponse);
+
+  rpc SetPublicAllGymnasts (SetPublicAllGymnastsRequest)
+  returns (SetPublicAllGymnastsResponse);
+
+  rpc GetPublicResults (GetPublicResultsRequest)
+  returns (GetPublicResultsResponse);
 }
