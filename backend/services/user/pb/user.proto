@@ -37,7 +37,7 @@ message LoginRequest {
 message LoginResponse {
     string status = 1;
     string rut = 2;
-}
+    }
 
 message GetUserRequest {
     string rut = 1;
@@ -58,10 +58,34 @@ message ServiceStatusResponse {
     string status = 2;
 }
 
+message ListUsersRequest {}
+
+message User {
+    string rut = 1;
+    string nombre = 2;
+    string brevet = 3;
+    bool status = 4;
+    string username = 5;
+}
+
+message ListUsersResponse {
+    repeated User users = 1;
+}
+
+message SetUserStatusRequest {
+    string rut = 1;
+    bool status = 2;
+}
+
+message SetUserStatusResponse {
+    bool ok = 1;
+}
+
 service UserService {
     rpc RegisterUser (RegisterUserRequest) returns (RegisterUserResponse);
     rpc DeactivateAllUsers (DeactivateAllUsersRequest) returns (DeactivateAllUsersResponse);
     rpc Login (LoginRequest) returns (LoginResponse);
     rpc GetUser (GetUserRequest) returns (GetUserResponse);
-    rpc ServiceStatus (ServiceStatusRequest) returns (ServiceStatusResponse);
+    rpc ListUsers (ListUsersRequest) returns (ListUsersResponse);
+    rpc SetUserStatus (SetUserStatusRequest) returns (SetUserStatusResponse);
 }
