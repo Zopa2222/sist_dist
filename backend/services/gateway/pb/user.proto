@@ -1,41 +1,89 @@
 syntax = "proto3";
 
-package gateway;
-
-option python_generic_services = true;
+package user;
 
 // ============================================
-// User Service protobuf
+// User Service
 // ============================================
 
-message UserRequest {
-    string user_id = 1;
-    string name = 2;
-    string email = 3;
+message RegisterUserRequest {
+    string rut = 1;
+    string nombre = 2;
+    string brevet = 3;
 }
 
-message UserResponse {
-    string user_id = 1;
-    string name = 2;
-    string email = 3;
-    bool success = 4;
-    string message = 5;
+message RegisterUserResponse {
+    string rut = 1;
+    string nombre = 2;
+    string brevet = 3;
+    string username = 4;
+    string password = 5;
 }
+
+message DeactivateAllUsersRequest {}
+
+message DeactivateAllUsersResponse {
+    bool success = 1;
+    int32 affected = 2;
+}
+
+message LoginRequest {
+    string username = 1;
+    string password = 2;
+}
+
+message LoginResponse {
+    string status = 1;
+    string rut = 2;
+    }
 
 message GetUserRequest {
-    string user_id = 1;
+    string rut = 1;
 }
 
 message GetUserResponse {
-    string user_id = 1;
-    string name = 2;
-    string email = 3;
-    string created_at = 4;
-    bool success = 5;
-    string message = 6;
+    string rut = 1;
+    string nombre = 2;
+    string brevet = 3;
+    bool status = 4;
+    string username = 5;
+}
+
+message ServiceStatusRequest {}
+
+message ServiceStatusResponse {
+    bool active = 1;
+    string status = 2;
+}
+
+message ListUsersRequest {}
+
+message User {
+    string rut = 1;
+    string nombre = 2;
+    string brevet = 3;
+    bool status = 4;
+    string username = 5;
+}
+
+message ListUsersResponse {
+    repeated User users = 1;
+}
+
+message SetUserStatusRequest {
+    string rut = 1;
+    bool status = 2;
+}
+
+message SetUserStatusResponse {
+    bool ok = 1;
 }
 
 service UserService {
-    rpc CreateUser (UserRequest) returns (UserResponse);
+    rpc RegisterUser (RegisterUserRequest) returns (RegisterUserResponse);
+    rpc DeactivateAllUsers (DeactivateAllUsersRequest) returns (DeactivateAllUsersResponse);
+    rpc Login (LoginRequest) returns (LoginResponse);
     rpc GetUser (GetUserRequest) returns (GetUserResponse);
+    rpc ListUsers (ListUsersRequest) returns (ListUsersResponse);
+    rpc SetUserStatus (SetUserStatusRequest) returns (SetUserStatusResponse);
 }
