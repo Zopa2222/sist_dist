@@ -38,6 +38,11 @@ class ResultsServiceStub(object):
         Args:
             channel: A grpc.Channel.
         """
+        self.HealthCheck = channel.unary_unary(
+                '/results.ResultsService/HealthCheck',
+                request_serializer=pb_dot_results__pb2.HealthCheckRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.HealthCheckResponse.FromString,
+                _registered_method=True)
         self.PublishOneScore = channel.unary_unary(
                 '/results.ResultsService/PublishOneScore',
                 request_serializer=pb_dot_results__pb2.PublishOneRequest.SerializeToString,
@@ -81,6 +86,13 @@ class ResultsServiceServicer(object):
     ───────────────────────────── 
 
     """
+
+    def HealthCheck(self, request, context):
+        """Consultar estado del servicio
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
 
     def PublishOneScore(self, request, context):
         """Publicar una gimnasta
@@ -134,6 +146,11 @@ class ResultsServiceServicer(object):
 
 def add_ResultsServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
+            'HealthCheck': grpc.unary_unary_rpc_method_handler(
+                    servicer.HealthCheck,
+                    request_deserializer=pb_dot_results__pb2.HealthCheckRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.HealthCheckResponse.SerializeToString,
+            ),
             'PublishOneScore': grpc.unary_unary_rpc_method_handler(
                     servicer.PublishOneScore,
                     request_deserializer=pb_dot_results__pb2.PublishOneRequest.FromString,
@@ -183,6 +200,33 @@ class ResultsService(object):
     ───────────────────────────── 
 
     """
+
+    @staticmethod
+    def HealthCheck(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/results.ResultsService/HealthCheck',
+            pb_dot_results__pb2.HealthCheckRequest.SerializeToString,
+            pb_dot_results__pb2.HealthCheckResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
 
     @staticmethod
     def PublishOneScore(request,

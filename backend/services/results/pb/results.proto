@@ -10,6 +10,17 @@ package results;
 // ============================================
 
 /* ─────────────────────────────
+ HEALTH CHECK
+ ───────────────────────────── */
+
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  string status  = 1;
+  string service = 2;
+}
+
+/* ─────────────────────────────
  PUBLISH / PRIVATE
  ───────────────────────────── */
 
@@ -138,6 +149,10 @@ message ExportReportResponse {
  ───────────────────────────── */
 
 service ResultsService {
+
+  // Consultar estado del servicio
+  rpc HealthCheck (HealthCheckRequest)
+  returns (HealthCheckResponse);
 
   // Publicar una gimnasta
   rpc PublishOneScore (PublishOneRequest)

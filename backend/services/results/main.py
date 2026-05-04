@@ -79,6 +79,14 @@ def _build_gymnast_map(roster_stub, championship, category):
 class ResultsServiceServicer(results_pb2_grpc.ResultsServiceServicer):
     """Implementación del contrato gRPC result-service (spec v2 §5.5)."""
 
+    # ─── healthCheck ──────────────────────────────────────────
+    def HealthCheck(self, request, context):
+        log.info("HealthCheck requested")
+        return results_pb2.HealthCheckResponse(
+            status="healthy",
+            service="results-service"
+        )
+
     # ─── publishOneScore ──────────────────────────────────────
     def PublishOneScore(self, request, context):
         log.info("PublishOneScore: %s/%s/%s",
