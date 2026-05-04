@@ -1,40 +1,157 @@
 syntax = "proto3";
 
-package gateway;
-
-option python_generic_services = true;
+package roster;
 
 // ============================================
-// Roster Service protobuf
+// Roster Service
 // ============================================
 
-message RosterRequest {
-    string roster_id = 1;
-    string team_name = 2;
-    string gymnast_id = 3;
+message GetJudgeRoleByRutRequest {
+    string judgeRut = 1;
+    string championshipId = 2;
 }
 
-message RosterResponse {
-    string roster_id = 1;
-    string team_name = 2;
-    bool success = 3;
-    string message = 4;
+message GetJudgeRoleByRutResponse {
+    string role = 1;
+    int32 banca = 2;
 }
 
-message GetRosterRequest {
-    string roster_id = 1;
+message GetJudgeBancaRequest {
+    string judgeRut = 1;
+    string championshipId = 2;
 }
 
-message GetRosterResponse {
-    string roster_id = 1;
-    string team_name = 2;
-    repeated string gymnast_ids = 3;
-    string created_at = 4;
-    bool success = 5;
-    string message = 6;
+message GetJudgeBancaResponse {
+    int32 banca = 1;
+}
+
+message CreateChampionshipRequest {
+    string name = 1;
+}
+
+message CreateChampionshipResponse {
+    string championshipId = 1;
+}
+
+message GetActiveChampionshipRequest {}
+
+message GetActiveChampionshipResponse {
+    string championshipId = 1;
+    string name = 2;
+    string date = 3;
+}
+
+message GetCategoriesByChampionshipRequest {
+    string championshipId = 1;
+}
+
+message GetCategoriesByChampionshipResponse {
+    repeated string categories = 1;
+}
+
+message GetJudgesByChampionshipRequest {
+    string championshipId = 1;
+}
+
+message Judge {
+    string rut = 1;
+    string rol = 2;
+    int32 banca = 3;
+}
+
+message GetJudgesByChampionshipResponse {
+    repeated Judge judges = 1;
+}
+
+message GetGymnastsByCategoryRequest {
+    string championshipId = 1;
+    string category = 2;
+}
+
+message Gymnast {
+    string gymnastRut = 1;
+    string name = 2;
+    string club = 3;
+    int32 order = 4;
+}
+
+message GetGymnastsByCategoryResponse {
+    repeated Gymnast gymnasts = 1;
+}
+
+message CreateGymnastRequest {
+    string gymnastRut = 1;
+    string name = 2;
+    string club = 3;
+    string category = 4;
+    int32 order = 5;
+}
+
+message CreateGymnastResponse {
+    string gymnastRut = 1;
+}
+
+message UpdateGymnastRequest {
+    string gymnastRut = 1;
+    string name = 2;
+    string club = 3;
+    string category = 4;
+    int32 order = 5;
+}
+
+message UpdateGymnastResponse {
+    bool ok = 1;
+}
+
+message DeleteGymnastRequest {
+    string gymnastRut = 1;
+}
+
+message DeleteGymnastResponse {
+    bool ok = 1;
+}
+
+message CreateJudgeRequest {
+    string rut = 1;
+    string role = 2;
+    int32 banca = 3;
+    string championshipId = 4;
+}
+
+message CreateJudgeResponse {
+    string judgeRut = 1;
+}
+
+message UpdateJudgeRequest {
+    string judgeRut = 1;
+    string role = 2;
+    int32 banca = 3;
+}
+
+message UpdateJudgeResponse {
+    bool ok = 1;
+}
+
+message DeleteJudgeRequest {
+    string judgeRut = 1;
+}
+
+message DeleteJudgeResponse {
+    bool ok = 1;
 }
 
 service RosterService {
-    rpc CreateRoster (RosterRequest) returns (RosterResponse);
-    rpc GetRoster (GetRosterRequest) returns (GetRosterResponse);
+    rpc GetJudgeRoleByRut (GetJudgeRoleByRutRequest) returns (GetJudgeRoleByRutResponse);
+    rpc GetJudgeBanca (GetJudgeBancaRequest) returns (GetJudgeBancaResponse);
+    rpc CreateChampionship (CreateChampionshipRequest) returns (CreateChampionshipResponse);
+    rpc GetActiveChampionship (GetActiveChampionshipRequest) returns (GetActiveChampionshipResponse);
+    rpc GetCategoriesByChampionship (GetCategoriesByChampionshipRequest) returns (GetCategoriesByChampionshipResponse);
+    rpc GetJudgesByChampionship (GetJudgesByChampionshipRequest) returns (GetJudgesByChampionshipResponse);
+    rpc GetGymnastsByCategory (GetGymnastsByCategoryRequest) returns (GetGymnastsByCategoryResponse);
+    rpc CreateGymnast (CreateGymnastRequest) returns (CreateGymnastResponse);
+    rpc UpdateGymnast (UpdateGymnastRequest) returns (UpdateGymnastResponse);
+    rpc DeleteGymnast (DeleteGymnastRequest) returns (DeleteGymnastResponse);
+    rpc CreateJudge (CreateJudgeRequest) returns (CreateJudgeResponse);
+    rpc UpdateJudge (UpdateJudgeRequest) returns (UpdateJudgeResponse);
+    rpc DeleteJudge (DeleteJudgeRequest) returns (DeleteJudgeResponse);
 }

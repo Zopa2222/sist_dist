@@ -2,8 +2,6 @@ syntax = "proto3";
 
 package gateway;
 
-option python_generic_services = true;
-
 // ============================================
 // Gateway Service - Main protobuf
 // ============================================

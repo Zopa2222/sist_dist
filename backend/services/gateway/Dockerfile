@@ -15,6 +15,7 @@ USER appuser
 
 # Expose port
 EXPOSE 8000
+EXPOSE 50050
 
 # Run application
 CMD ["python", "main.py"]
