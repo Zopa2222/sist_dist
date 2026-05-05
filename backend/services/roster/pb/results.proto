@@ -1,45 +1,185 @@
 syntax = "proto3";
 
-package roster;
+package results;
 
-option go_package = "roster-service/pb";
+option go_package = "results-service/pb";
 
 // ============================================
-// Results Service - For receiving competition results
+// Results Service — Publicación y privatización de resultados
+// Responsabilidad: visibilidad de puntajes, ranking y exportación.
+// Este servicio consolida y ordena los datos finales del campeonato
+// y es la capa natural para aplicar el formato institucional oficial.
+// Spec: §5.5 result-service (gRPC)
 // ============================================
 
-message CompetitionResult {
-    string result_id = 1;
-    string competition_id = 2;
-    string roster_id = 3;
-    string category = 4;
-    repeated gymnast_scores = 5;
-    double total_score = 6;
-    int32 rank = 7;
-    string timestamp = 8;
+// ---------- Publicación individual ----------
+
+// Cambia el estado de una gimnasta de 'private' a 'public'.
+// Delega en scoring-service.setPublicGymnast.
+message PublishOneScoreRequest {
+    string championship_id = 1;  // ID del campeonato
+    string category        = 2;  // Categoría de la gimnasta
+    string gymnast_rut     = 3;  // RUT de la gimnasta
 }
 
-message gymnast_scores {
-    string gymnast_id = 1;
-    double execution_score = 2;
-    double difficulty_score = 3;
-    double final_score = 4;
+message PublishOneScoreResponse {
+    bool success = 1;            // true si la operación fue exitosa
 }
 
-message ResultNotification {
-    string result_id = 1;
-    string competition_id = 2;
-    string roster_id = 3;
-    double total_score = 4;
-    int32 rank = 5;
-    string timestamp = 6;
+// Cambia el estado de una gimnasta de 'public' a 'private'.
+message PrivateOneScoreRequest {
+    string championship_id = 1;
+    string category        = 2;
+    string gymnast_rut     = 3;
 }
 
-message ResultAcknowledgment {
+message PrivateOneScoreResponse {
     bool success = 1;
-    string message = 2;
 }
 
-service ResultsNotificationService {
-    rpc NotifyResult (ResultNotification) returns (ResultAcknowledgment);
+// ---------- Publicación masiva ----------
+
+// Al cerrar el campeonato, todos los puntajes quedan públicos
+// en un solo paso. Invoca scoring-service.setPublicAllGymnasts.
+message PublishAllScoresRequest {
+    string championship_id = 1;
+}
+
+message PublishAllScoresResponse {
+    bool  success  = 1;          // true si la operación fue exitosa
+    int32 affected = 2;          // Cantidad de gimnastas publicadas
+}
+
+// ---------- Resultados públicos por categoría ----------
+
+// Retorna los puntajes públicos de una categoría para la vista
+// pública. No incluye notas individuales de A y E.
+message PublishCategoryScoresRequest {
+    string championship_id = 1;
+    string category        = 2;
+}
+
+// Puntaje público de una gimnasta (sin notas individuales de A y E).
+// Solo muestra el área calculada, DB, DA, descuento y total.
+message CategoryGymnastScore {
+    string name      = 1;        // Nombre de la gimnasta
+    string club      = 2;        // Club al que pertenece
+    int32  order     = 3;        // Posición en el orden de paso
+    double db_score  = 4;        // Dificultad B
+    double da_score  = 5;        // Dificultad A
+    double deduction = 6;        // Descuento aplicado por el administrador
+    double total     = 7;        // Puntaje final calculado (DB+DA+areaA+areaE−Desc)
+}
+
+message PublishCategoryScoresResponse {
+    repeated CategoryGymnastScore gymnasts = 1;
+}
+
+// ---------- Ranking del campeonato ----------
+
+// Retorna el ranking completo del campeonato por categoría,
+// ordenado de mayor a menor. Incluye todas las notas para
+// la vista del administrador.
+message ChampionshipRankingRequest {
+    string championship_id = 1;
+}
+
+// Ranking detallado de una gimnasta con notas individuales.
+// Incluye arrays A[] y E[] con las notas de cada juez.
+message GymnastRanking {
+    int32  position        = 1;  // Posición en el ranking
+    string name            = 2;  // Nombre de la gimnasta
+    string club            = 3;  // Club al que pertenece
+    double db_score        = 4;  // Dificultad B
+    double da_score        = 5;  // Dificultad A
+    repeated double artistic_scores  = 6;  // Notas individuales de jueces A
+    repeated double execution_scores = 7;  // Notas individuales de jueces E
+    double deduction       = 8;  // Descuento
+    double total           = 9;  // Puntaje final
+}
+
+// Ranking agrupado por categoría.
+message CategoryRanking {
+    string category                  = 1;
+    repeated GymnastRanking gymnasts = 2;
+}
+
+message ChampionshipRankingResponse {
+    repeated CategoryRanking categories = 1;
+}
+
+// ---------- Ranking del día ----------
+
+// Retorna el ranking del día para una categoría.
+// No acumula días anteriores (§2.10).
+message GetDayRankingRequest {
+    string championship_id = 1;
+    string category        = 2;
+}
+
+// Ranking simplificado por día con indicador de Top 8.
+// Destaca las mejores 8 posiciones (§2.10).
+message DayGymnastRanking {
+    int32  position = 1;         // Posición en el ranking del día
+    string name     = 2;         // Nombre de la gimnasta
+    string club     = 3;         // Club al que pertenece
+    double total    = 4;         // Puntaje final del día
+    bool   is_top_8 = 5;         // true si la gimnasta está entre las 8 primeras
+}
+
+message GetDayRankingResponse {
+    repeated DayGymnastRanking gymnasts = 1;
+}
+
+// ---------- Exportación de reportes ----------
+
+// Alcance del reporte (§2.11).
+enum ReportScope {
+    REPORT_SCOPE_UNSPECIFIED  = 0;
+    REPORT_SCOPE_DAY          = 1;  // Solo el día en curso
+    REPORT_SCOPE_CHAMPIONSHIP = 2;  // Evento completo
+}
+
+// Formato del archivo de reporte (§2.11).
+enum ReportFormat {
+    REPORT_FORMAT_UNSPECIFIED = 0;
+    REPORT_FORMAT_XLSX        = 1;  // Excel editable
+    REPORT_FORMAT_PDF         = 2;  // PDF con encabezado institucional
+}
+
+// Genera el archivo de reporte. El backend retorna el archivo
+// en bytes para que el gateway lo descargue al cliente (§5.5).
+message ExportReportRequest {
+    string       championship_id = 1;
+    ReportScope  scope           = 2;  // 'day' o 'championship'
+    ReportFormat report_format   = 3;  // 'xlsx' o 'pdf'
+}
+
+message ExportReportResponse {
+    bytes  file_bytes = 1;       // Contenido binario del archivo
+    string filename   = 2;       // Nombre sugerido del archivo
+}
+
+// ============================================
+// Definición del servicio gRPC
+// 7 métodos — cobertura completa de §5.5
+// ============================================
+
+service ResultsService {
+    // --- Publicación/privatización individual ---
+    rpc PublishOneScore (PublishOneScoreRequest) returns (PublishOneScoreResponse);
+    rpc PrivateOneScore (PrivateOneScoreRequest) returns (PrivateOneScoreResponse);
+
+    // --- Publicación masiva ---
+    rpc PublishAllScores (PublishAllScoresRequest) returns (PublishAllScoresResponse);
+
+    // --- Consulta de resultados públicos ---
+    rpc PublishCategoryScores (PublishCategoryScoresRequest) returns (PublishCategoryScoresResponse);
+
+    // --- Rankings ---
+    rpc ChampionshipRanking (ChampionshipRankingRequest) returns (ChampionshipRankingResponse);
+    rpc GetDayRanking (GetDayRankingRequest) returns (GetDayRankingResponse);
+
+    // --- Exportación ---
+    rpc ExportReport (ExportReportRequest) returns (ExportReportResponse);
 }
