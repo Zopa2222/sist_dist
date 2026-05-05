@@ -7,8 +7,9 @@ import logging
 from concurrent import futures
 
 import grpc
+from pymongo import MongoClient
 
-from config import GRPC_PORT
+from config import GRPC_PORT, DB_HOST, DB_PORT, DB_NAME
 from handler import ResultsServiceServicer
 from pb import results_pb2_grpc
 
@@ -21,6 +22,14 @@ log = logging.getLogger("results-service")
 
 def serve():
     """Start the gRPC server and block until termination."""
+    # Initialize MongoDB connection
+    mongo_client = MongoClient(host=DB_HOST, port=DB_PORT)
+    db = mongo_client[DB_NAME]
+
+    # Verify connection
+    mongo_client.admin.command("ping")
+    log.info("MongoDB connected: %s:%s/%s", DB_HOST, DB_PORT, DB_NAME)
+
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     results_pb2_grpc.add_ResultsServiceServicer_to_server(
         ResultsServiceServicer(), server
@@ -31,7 +40,11 @@ def serve():
 
     log.info("Results gRPC server running on :%s", GRPC_PORT)
 
-    server.wait_for_termination()
+    try:
+        server.wait_for_termination()
+    finally:
+        mongo_client.close()
+        log.info("MongoDB connection closed")
 
 
 if __name__ == "__main__":

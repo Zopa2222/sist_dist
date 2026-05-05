@@ -30,7 +30,7 @@ services:
       MYSQL_USER: ${MYSQL_USER:-user}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-pass}
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - user-db-data:/var/lib/mysql
     networks:
@@ -67,6 +67,23 @@ services:
       - "27018:27017"
     volumes:
       - scoring-db-data:/data/db
+    networks:
+      - internal-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  results-db:
+    image: mongo:7.0
+    container_name: results-db
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_RESULTS:-results_db}
+    ports:
+      - "27019:27017"
+    volumes:
+      - results-db-data:/data/db
     networks:
       - internal-network
     healthcheck:
@@ -182,6 +199,9 @@ services:
     container_name: results-service
     environment:
       GRPC_PORT: ${RESULTS_PORT:-50054}
+      DB_HOST: results-db
+      DB_PORT: 27017
+      DB_NAME: results_db
       SCORING_SERVICE_HOST: scoring-service
       SCORING_SERVICE_PORT: 50051
       ROSTER_SERVICE_HOST: roster-service
@@ -191,8 +211,12 @@ services:
     networks:
       - internal-network
     depends_on:
-      - scoring-service
-      - roster-service
+      results-db:
+        condition: service_healthy
+      scoring-service:
+        condition: service_started
+      roster-service:
+        condition: service_started
 
   # ============================================
   # Redes
@@ -208,4 +232,5 @@ volumes:
   gateway-db-data:
   user-db-data:
   roster-db-data:
-  scoring-db-data:
+  scoring-db-data:
+  results-db-data:
