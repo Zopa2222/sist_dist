@@ -107,6 +107,7 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
 
 def serve():
     init_db()
+    seed_admin_user()
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     user_pb2_grpc.add_UserServiceServicer_to_server(UserServiceHandler(), server)
     port = int(os.getenv("GRPC_PORT", "50055"))
@@ -114,3 +115,14 @@ def serve():
     server.start()
     log.info("user gRPC server listening on port %s", port)
     return server
+
+
+def seed_admin_user():
+    session = SessionLocal()
+    try:
+        service = UserService(UserRepository(session))
+        user = service.ensure_admin_user()
+        if user is not None:
+            log.info("admin user available with rut %s", user.rutJuez)
+    finally:
+        session.close()

@@ -49,10 +49,36 @@ class UserService:
     def deactivate_all_users(self):
         return self.repository.deactivate_all()
 
-    def login(self, username: str, password: str):
-        if self._is_admin_login(username, password):
-            return {"status": "ok", "rut": "", "brevet": ""}
+    def ensure_admin_user(self):
+        values = settings.admin_values
+        configured = {key: value.strip() for key, value in values.items()}
+        present = [key for key, value in configured.items() if value]
+        if not present:
+            return None
+        if len(present) != len(configured):
+            missing = sorted(set(configured) - set(present))
+            raise ValueError(
+                "admin configuration is incomplete: " + ", ".join(missing)
+            )
 
+        existing = self.repository.get_by_rut(configured["rut"])
+        if existing is not None:
+            return existing
+        existing_username = self.repository.get_by_username(configured["username"])
+        if existing_username is not None:
+            raise ValueError("admin username already exists for another user")
+
+        admin = User(
+            rutJuez=configured["rut"],
+            nombreJuez=configured["nombre"],
+            brevet=configured["brevet"],
+            status=True,
+            username=configured["username"].lower(),
+            password=self._hash_password(configured["password"]),
+        )
+        return self.repository.save(admin)
+
+    def login(self, username: str, password: str):
         user = self.repository.get_by_username(username.strip().lower())
         if user is None or not user.status:
             return {"status": "invalid", "rut": "", "brevet": ""}
@@ -85,12 +111,3 @@ class UserService:
     def _hash_password(password: str):
         salt = bcrypt.gensalt(rounds=settings.bcrypt_rounds)
         return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
-
-    @staticmethod
-    def _is_admin_login(username: str, password: str):
-        return (
-            bool(settings.admin_username)
-            and bool(settings.admin_password)
-            and username == settings.admin_username
-            and password == settings.admin_password
-        )

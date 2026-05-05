@@ -17,8 +17,21 @@ class Settings:
     db_password = os.getenv("DB_PASSWORD", "pass")
 
     bcrypt_rounds = int(os.getenv("BCRYPT_ROUNDS", "12"))
+    admin_rut = os.getenv("ADMIN_RUT", "")
+    admin_nombre = os.getenv("ADMIN_NOMBRE", "")
+    admin_brevet = os.getenv("ADMIN_BREVET", "")
     admin_username = os.getenv("ADMIN_USERNAME", "")
     admin_password = os.getenv("ADMIN_PASSWORD", "")
+
+    @property
+    def admin_values(self):
+        return {
+            "rut": self.admin_rut,
+            "nombre": self.admin_nombre,
+            "brevet": self.admin_brevet,
+            "username": self.admin_username,
+            "password": self.admin_password,
+        }
 
     @property
     def database_url(self):
