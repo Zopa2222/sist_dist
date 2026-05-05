@@ -1795,6 +1795,103 @@ func (x *GetCategoryRankingResponse) GetRanking() []*RankedGymnast {
 	return nil
 }
 
+// Health Check messages
+type HealthCheckRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HealthCheckRequest) Reset() {
+	*x = HealthCheckRequest{}
+	mi := &file_pb_scoring_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HealthCheckRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HealthCheckRequest) ProtoMessage() {}
+
+func (x *HealthCheckRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pb_scoring_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HealthCheckRequest.ProtoReflect.Descriptor instead.
+func (*HealthCheckRequest) Descriptor() ([]byte, []int) {
+	return file_pb_scoring_proto_rawDescGZIP(), []int{29}
+}
+
+type HealthCheckResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Service       string                 `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
+	Ready         bool                   `protobuf:"varint,3,opt,name=ready,proto3" json:"ready,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HealthCheckResponse) Reset() {
+	*x = HealthCheckResponse{}
+	mi := &file_pb_scoring_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HealthCheckResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HealthCheckResponse) ProtoMessage() {}
+
+func (x *HealthCheckResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pb_scoring_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HealthCheckResponse.ProtoReflect.Descriptor instead.
+func (*HealthCheckResponse) Descriptor() ([]byte, []int) {
+	return file_pb_scoring_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *HealthCheckResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *HealthCheckResponse) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *HealthCheckResponse) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
 var File_pb_scoring_proto protoreflect.FileDescriptor
 
 const file_pb_scoring_proto_rawDesc = "" +
@@ -1934,8 +2031,14 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\"N\n" +
 	"\x1aGetCategoryRankingResponse\x120\n" +
-	"\aranking\x18\x01 \x03(\v2\x16.scoring.RankedGymnastR\aranking2\xbe\b\n" +
-	"\aScoring\x12i\n" +
+	"\aranking\x18\x01 \x03(\v2\x16.scoring.RankedGymnastR\aranking\"\x14\n" +
+	"\x12HealthCheckRequest\"]\n" +
+	"\x13HealthCheckResponse\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12\x18\n" +
+	"\aservice\x18\x02 \x01(\tR\aservice\x12\x14\n" +
+	"\x05ready\x18\x03 \x01(\bR\x05ready2\x88\t\n" +
+	"\aScoring\x12H\n" +
+	"\vHealthCheck\x12\x1b.scoring.HealthCheckRequest\x1a\x1c.scoring.HealthCheckResponse\x12i\n" +
 	"\x16InitializeChampionship\x12&.scoring.InitializeChampionshipRequest\x1a'.scoring.InitializeChampionshipResponse\x12E\n" +
 	"\n" +
 	"StoreScore\x12\x1a.scoring.StoreScoreRequest\x1a\x1b.scoring.StoreScoreResponse\x12H\n" +
@@ -1962,7 +2065,7 @@ func file_pb_scoring_proto_rawDescGZIP() []byte {
 	return file_pb_scoring_proto_rawDescData
 }
 
-var file_pb_scoring_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_pb_scoring_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_pb_scoring_proto_goTypes = []any{
 	(*GymnastDetail)(nil),                  // 0: scoring.GymnastDetail
 	(*CategoryInput)(nil),                  // 1: scoring.CategoryInput
@@ -1993,6 +2096,8 @@ var file_pb_scoring_proto_goTypes = []any{
 	(*GetPublicResultsResponse)(nil),       // 26: scoring.GetPublicResultsResponse
 	(*GetCategoryRankingRequest)(nil),      // 27: scoring.GetCategoryRankingRequest
 	(*GetCategoryRankingResponse)(nil),     // 28: scoring.GetCategoryRankingResponse
+	(*HealthCheckRequest)(nil),             // 29: scoring.HealthCheckRequest
+	(*HealthCheckResponse)(nil),            // 30: scoring.HealthCheckResponse
 }
 var file_pb_scoring_proto_depIdxs = []int32{
 	0,  // 0: scoring.CategoryInput.gymnasts:type_name -> scoring.GymnastDetail
@@ -2002,32 +2107,34 @@ var file_pb_scoring_proto_depIdxs = []int32{
 	2,  // 4: scoring.GetFinalResultsResponse.gymnasts:type_name -> scoring.Score
 	3,  // 5: scoring.GetPublicResultsResponse.gymnasts:type_name -> scoring.PublicScore
 	4,  // 6: scoring.GetCategoryRankingResponse.ranking:type_name -> scoring.RankedGymnast
-	5,  // 7: scoring.Scoring.InitializeChampionship:input_type -> scoring.InitializeChampionshipRequest
-	7,  // 8: scoring.Scoring.StoreScore:input_type -> scoring.StoreScoreRequest
-	9,  // 9: scoring.Scoring.UpdateScore:input_type -> scoring.UpdateScoreRequest
-	11, // 10: scoring.Scoring.GetFinalResults:input_type -> scoring.GetFinalResultsRequest
-	13, // 11: scoring.Scoring.GetGymnastDisplay:input_type -> scoring.GetGymnastDisplayRequest
-	15, // 12: scoring.Scoring.SetGymnastDisplay:input_type -> scoring.SetGymnastDisplayRequest
-	17, // 13: scoring.Scoring.GetActiveGymnast:input_type -> scoring.GetActiveGymnastRequest
-	19, // 14: scoring.Scoring.SetPublicGymnast:input_type -> scoring.SetPublicGymnastRequest
-	21, // 15: scoring.Scoring.SetPrivateGymnast:input_type -> scoring.SetPrivateGymnastRequest
-	23, // 16: scoring.Scoring.SetPublicAllGymnasts:input_type -> scoring.SetPublicAllGymnastsRequest
-	25, // 17: scoring.Scoring.GetPublicResults:input_type -> scoring.GetPublicResultsRequest
-	27, // 18: scoring.Scoring.GetCategoryRanking:input_type -> scoring.GetCategoryRankingRequest
-	6,  // 19: scoring.Scoring.InitializeChampionship:output_type -> scoring.InitializeChampionshipResponse
-	8,  // 20: scoring.Scoring.StoreScore:output_type -> scoring.StoreScoreResponse
-	10, // 21: scoring.Scoring.UpdateScore:output_type -> scoring.UpdateScoreResponse
-	12, // 22: scoring.Scoring.GetFinalResults:output_type -> scoring.GetFinalResultsResponse
-	14, // 23: scoring.Scoring.GetGymnastDisplay:output_type -> scoring.GetGymnastDisplayResponse
-	16, // 24: scoring.Scoring.SetGymnastDisplay:output_type -> scoring.SetGymnastDisplayResponse
-	18, // 25: scoring.Scoring.GetActiveGymnast:output_type -> scoring.GetActiveGymnastResponse
-	20, // 26: scoring.Scoring.SetPublicGymnast:output_type -> scoring.SetPublicGymnastResponse
-	22, // 27: scoring.Scoring.SetPrivateGymnast:output_type -> scoring.SetPrivateGymnastResponse
-	24, // 28: scoring.Scoring.SetPublicAllGymnasts:output_type -> scoring.SetPublicAllGymnastsResponse
-	26, // 29: scoring.Scoring.GetPublicResults:output_type -> scoring.GetPublicResultsResponse
-	28, // 30: scoring.Scoring.GetCategoryRanking:output_type -> scoring.GetCategoryRankingResponse
-	19, // [19:31] is the sub-list for method output_type
-	7,  // [7:19] is the sub-list for method input_type
+	29, // 7: scoring.Scoring.HealthCheck:input_type -> scoring.HealthCheckRequest
+	5,  // 8: scoring.Scoring.InitializeChampionship:input_type -> scoring.InitializeChampionshipRequest
+	7,  // 9: scoring.Scoring.StoreScore:input_type -> scoring.StoreScoreRequest
+	9,  // 10: scoring.Scoring.UpdateScore:input_type -> scoring.UpdateScoreRequest
+	11, // 11: scoring.Scoring.GetFinalResults:input_type -> scoring.GetFinalResultsRequest
+	13, // 12: scoring.Scoring.GetGymnastDisplay:input_type -> scoring.GetGymnastDisplayRequest
+	15, // 13: scoring.Scoring.SetGymnastDisplay:input_type -> scoring.SetGymnastDisplayRequest
+	17, // 14: scoring.Scoring.GetActiveGymnast:input_type -> scoring.GetActiveGymnastRequest
+	19, // 15: scoring.Scoring.SetPublicGymnast:input_type -> scoring.SetPublicGymnastRequest
+	21, // 16: scoring.Scoring.SetPrivateGymnast:input_type -> scoring.SetPrivateGymnastRequest
+	23, // 17: scoring.Scoring.SetPublicAllGymnasts:input_type -> scoring.SetPublicAllGymnastsRequest
+	25, // 18: scoring.Scoring.GetPublicResults:input_type -> scoring.GetPublicResultsRequest
+	27, // 19: scoring.Scoring.GetCategoryRanking:input_type -> scoring.GetCategoryRankingRequest
+	30, // 20: scoring.Scoring.HealthCheck:output_type -> scoring.HealthCheckResponse
+	6,  // 21: scoring.Scoring.InitializeChampionship:output_type -> scoring.InitializeChampionshipResponse
+	8,  // 22: scoring.Scoring.StoreScore:output_type -> scoring.StoreScoreResponse
+	10, // 23: scoring.Scoring.UpdateScore:output_type -> scoring.UpdateScoreResponse
+	12, // 24: scoring.Scoring.GetFinalResults:output_type -> scoring.GetFinalResultsResponse
+	14, // 25: scoring.Scoring.GetGymnastDisplay:output_type -> scoring.GetGymnastDisplayResponse
+	16, // 26: scoring.Scoring.SetGymnastDisplay:output_type -> scoring.SetGymnastDisplayResponse
+	18, // 27: scoring.Scoring.GetActiveGymnast:output_type -> scoring.GetActiveGymnastResponse
+	20, // 28: scoring.Scoring.SetPublicGymnast:output_type -> scoring.SetPublicGymnastResponse
+	22, // 29: scoring.Scoring.SetPrivateGymnast:output_type -> scoring.SetPrivateGymnastResponse
+	24, // 30: scoring.Scoring.SetPublicAllGymnasts:output_type -> scoring.SetPublicAllGymnastsResponse
+	26, // 31: scoring.Scoring.GetPublicResults:output_type -> scoring.GetPublicResultsResponse
+	28, // 32: scoring.Scoring.GetCategoryRanking:output_type -> scoring.GetCategoryRankingResponse
+	20, // [20:33] is the sub-list for method output_type
+	7,  // [7:20] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -2044,7 +2151,7 @@ func file_pb_scoring_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pb_scoring_proto_rawDesc), len(file_pb_scoring_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   29,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

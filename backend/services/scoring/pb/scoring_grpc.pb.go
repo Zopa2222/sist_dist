@@ -19,6 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	Scoring_HealthCheck_FullMethodName            = "/scoring.Scoring/HealthCheck"
 	Scoring_InitializeChampionship_FullMethodName = "/scoring.Scoring/InitializeChampionship"
 	Scoring_StoreScore_FullMethodName             = "/scoring.Scoring/StoreScore"
 	Scoring_UpdateScore_FullMethodName            = "/scoring.Scoring/UpdateScore"
@@ -39,6 +40,7 @@ const (
 //
 // Service definition
 type ScoringClient interface {
+	HealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error)
 	InitializeChampionship(ctx context.Context, in *InitializeChampionshipRequest, opts ...grpc.CallOption) (*InitializeChampionshipResponse, error)
 	StoreScore(ctx context.Context, in *StoreScoreRequest, opts ...grpc.CallOption) (*StoreScoreResponse, error)
 	UpdateScore(ctx context.Context, in *UpdateScoreRequest, opts ...grpc.CallOption) (*UpdateScoreResponse, error)
@@ -59,6 +61,16 @@ type scoringClient struct {
 
 func NewScoringClient(cc grpc.ClientConnInterface) ScoringClient {
 	return &scoringClient{cc}
+}
+
+func (c *scoringClient) HealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HealthCheckResponse)
+	err := c.cc.Invoke(ctx, Scoring_HealthCheck_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *scoringClient) InitializeChampionship(ctx context.Context, in *InitializeChampionshipRequest, opts ...grpc.CallOption) (*InitializeChampionshipResponse, error) {
@@ -187,6 +199,7 @@ func (c *scoringClient) GetCategoryRanking(ctx context.Context, in *GetCategoryR
 //
 // Service definition
 type ScoringServer interface {
+	HealthCheck(context.Context, *HealthCheckRequest) (*HealthCheckResponse, error)
 	InitializeChampionship(context.Context, *InitializeChampionshipRequest) (*InitializeChampionshipResponse, error)
 	StoreScore(context.Context, *StoreScoreRequest) (*StoreScoreResponse, error)
 	UpdateScore(context.Context, *UpdateScoreRequest) (*UpdateScoreResponse, error)
@@ -209,6 +222,9 @@ type ScoringServer interface {
 // pointer dereference when methods are called.
 type UnimplementedScoringServer struct{}
 
+func (UnimplementedScoringServer) HealthCheck(context.Context, *HealthCheckRequest) (*HealthCheckResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HealthCheck not implemented")
+}
 func (UnimplementedScoringServer) InitializeChampionship(context.Context, *InitializeChampionshipRequest) (*InitializeChampionshipResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method InitializeChampionship not implemented")
 }
@@ -264,6 +280,24 @@ func RegisterScoringServer(s grpc.ServiceRegistrar, srv ScoringServer) {
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&Scoring_ServiceDesc, srv)
+}
+
+func _Scoring_HealthCheck_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HealthCheckRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScoringServer).HealthCheck(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Scoring_HealthCheck_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScoringServer).HealthCheck(ctx, req.(*HealthCheckRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _Scoring_InitializeChampionship_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -489,6 +523,10 @@ var Scoring_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "scoring.Scoring",
 	HandlerType: (*ScoringServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "HealthCheck",
+			Handler:    _Scoring_HealthCheck_Handler,
+		},
 		{
 			MethodName: "InitializeChampionship",
 			Handler:    _Scoring_InitializeChampionship_Handler,

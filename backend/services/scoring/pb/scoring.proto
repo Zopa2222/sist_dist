@@ -184,8 +184,18 @@ message GetCategoryRankingResponse {
   repeated RankedGymnast ranking = 1;
 }
 
+// Health Check messages
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  string status = 1;
+  string service = 2;
+  bool ready = 3;
+}
+
 // Service definition
 service Scoring {
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
   rpc InitializeChampionship(InitializeChampionshipRequest) returns (InitializeChampionshipResponse);
   rpc StoreScore(StoreScoreRequest) returns (StoreScoreResponse);
   rpc UpdateScore(UpdateScoreRequest) returns (UpdateScoreResponse);
