@@ -26,7 +26,12 @@ if _version_not_supported:
 
 
 class RosterServiceStub(object):
-    """Missing associated documentation comment in .proto file."""
+    """============================================
+    Definición del servicio gRPC
+    13 métodos — cobertura completa de §5.3
+    ============================================
+
+    """
 
     def __init__(self, channel):
         """Constructor.
@@ -44,6 +49,11 @@ class RosterServiceStub(object):
                 request_serializer=roster__pb2.GetJudgeBancaRequest.SerializeToString,
                 response_deserializer=roster__pb2.GetJudgeBancaResponse.FromString,
                 _registered_method=True)
+        self.GetJudgesByChampionship = channel.unary_unary(
+                '/roster.RosterService/GetJudgesByChampionship',
+                request_serializer=roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
+                response_deserializer=roster__pb2.GetJudgesByChampionshipResponse.FromString,
+                _registered_method=True)
         self.CreateChampionship = channel.unary_unary(
                 '/roster.RosterService/CreateChampionship',
                 request_serializer=roster__pb2.CreateChampionshipRequest.SerializeToString,
@@ -58,11 +68,6 @@ class RosterServiceStub(object):
                 '/roster.RosterService/GetCategoriesByChampionship',
                 request_serializer=roster__pb2.GetCategoriesByChampionshipRequest.SerializeToString,
                 response_deserializer=roster__pb2.GetCategoriesByChampionshipResponse.FromString,
-                _registered_method=True)
-        self.GetJudgesByChampionship = channel.unary_unary(
-                '/roster.RosterService/GetJudgesByChampionship',
-                request_serializer=roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
-                response_deserializer=roster__pb2.GetJudgesByChampionshipResponse.FromString,
                 _registered_method=True)
         self.GetGymnastsByCategory = channel.unary_unary(
                 '/roster.RosterService/GetGymnastsByCategory',
@@ -102,33 +107,21 @@ class RosterServiceStub(object):
 
 
 class RosterServiceServicer(object):
-    """Missing associated documentation comment in .proto file."""
+    """============================================
+    Definición del servicio gRPC
+    13 métodos — cobertura completa de §5.3
+    ============================================
+
+    """
 
     def GetJudgeRoleByRut(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """--- Consultas de jueces ---
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def GetJudgeBanca(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def CreateChampionship(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def GetActiveChampionship(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def GetCategoriesByChampionship(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -140,8 +133,29 @@ class RosterServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def GetGymnastsByCategory(self, request, context):
+    def CreateChampionship(self, request, context):
+        """--- Campeonatos ---
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetActiveChampionship(self, request, context):
         """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetCategoriesByChampionship(self, request, context):
+        """--- Categorías ---
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetGymnastsByCategory(self, request, context):
+        """--- Gimnastas ---
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -165,7 +179,8 @@ class RosterServiceServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def CreateJudge(self, request, context):
-        """Missing associated documentation comment in .proto file."""
+        """--- CRUD de jueces ---
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -195,6 +210,11 @@ def add_RosterServiceServicer_to_server(servicer, server):
                     request_deserializer=roster__pb2.GetJudgeBancaRequest.FromString,
                     response_serializer=roster__pb2.GetJudgeBancaResponse.SerializeToString,
             ),
+            'GetJudgesByChampionship': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetJudgesByChampionship,
+                    request_deserializer=roster__pb2.GetJudgesByChampionshipRequest.FromString,
+                    response_serializer=roster__pb2.GetJudgesByChampionshipResponse.SerializeToString,
+            ),
             'CreateChampionship': grpc.unary_unary_rpc_method_handler(
                     servicer.CreateChampionship,
                     request_deserializer=roster__pb2.CreateChampionshipRequest.FromString,
@@ -209,11 +229,6 @@ def add_RosterServiceServicer_to_server(servicer, server):
                     servicer.GetCategoriesByChampionship,
                     request_deserializer=roster__pb2.GetCategoriesByChampionshipRequest.FromString,
                     response_serializer=roster__pb2.GetCategoriesByChampionshipResponse.SerializeToString,
-            ),
-            'GetJudgesByChampionship': grpc.unary_unary_rpc_method_handler(
-                    servicer.GetJudgesByChampionship,
-                    request_deserializer=roster__pb2.GetJudgesByChampionshipRequest.FromString,
-                    response_serializer=roster__pb2.GetJudgesByChampionshipResponse.SerializeToString,
             ),
             'GetGymnastsByCategory': grpc.unary_unary_rpc_method_handler(
                     servicer.GetGymnastsByCategory,
@@ -259,7 +274,12 @@ def add_RosterServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class RosterService(object):
-    """Missing associated documentation comment in .proto file."""
+    """============================================
+    Definición del servicio gRPC
+    13 métodos — cobertura completa de §5.3
+    ============================================
+
+    """
 
     @staticmethod
     def GetJudgeRoleByRut(request,
@@ -305,6 +325,33 @@ class RosterService(object):
             '/roster.RosterService/GetJudgeBanca',
             roster__pb2.GetJudgeBancaRequest.SerializeToString,
             roster__pb2.GetJudgeBancaResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetJudgesByChampionship(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/roster.RosterService/GetJudgesByChampionship',
+            roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
+            roster__pb2.GetJudgesByChampionshipResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -386,33 +433,6 @@ class RosterService(object):
             '/roster.RosterService/GetCategoriesByChampionship',
             roster__pb2.GetCategoriesByChampionshipRequest.SerializeToString,
             roster__pb2.GetCategoriesByChampionshipResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def GetJudgesByChampionship(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/roster.RosterService/GetJudgesByChampionship',
-            roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
-            roster__pb2.GetJudgesByChampionshipResponse.FromString,
             options,
             channel_credentials,
             insecure,

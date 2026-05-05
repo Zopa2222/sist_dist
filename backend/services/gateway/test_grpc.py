@@ -3,14 +3,9 @@ Quick integration test: start gRPC server + test client.
 """
 import sys
 import os
-import time
-import threading
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "pb"))
 
-os.environ["DB_HOST"] = "localhost"
-os.environ["DB_PORT"] = "27017"
-os.environ["DB_NAME"] = "test_db"
 os.environ["GRPC_PORT"] = "50053"
 
 from grpc_server import serve as serve_grpc

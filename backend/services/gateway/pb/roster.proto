@@ -2,155 +2,232 @@ syntax = "proto3";
 
 package roster;
 
+option go_package = "roster-service/pb";
+
 // ============================================
-// Roster Service
+// Roster Service — Orden de paso, bancas y jueces
+// Responsabilidad: gestión de campeonatos, gimnastas
+// y jueces inscritos con sus bancas y roles.
+// Spec: §5.3 roster-service (gRPC)
 // ============================================
 
-message GetJudgeRoleByRutRequest {
-    string judgeRut = 1;
-    string championshipId = 2;
+// ---------- Enumeraciones de dominio ----------
+
+// Roles de juez según el reglamento de Rítmica Chile.
+// DB y DA evalúan dificultad; A y E evalúan artístico y
+// ejecución respectivamente; Línea evalúa infracciones de área.
+enum JudgeRole {
+    JUDGE_ROLE_UNSPECIFIED = 0;
+    JUDGE_ROLE_DB          = 1;   // Dificultad B (1-2 jueces)
+    JUDGE_ROLE_DA          = 2;   // Dificultad A (1-2 jueces)
+    JUDGE_ROLE_A           = 3;   // Artístico   (1-4 jueces)
+    JUDGE_ROLE_E           = 4;   // Ejecución   (1-4 jueces)
+    JUDGE_ROLE_LINEA       = 5;   // Línea       (cantidad variable)
 }
 
-message GetJudgeRoleByRutResponse {
-    string role = 1;
-    int32 banca = 2;
+// ---------- Entidades de dominio ----------
+
+// Juez inscrito en un campeonato con banca y rol asignados.
+// Refleja la colección "jueces" de rosterDB (§6.2).
+message Judge {
+    string rut   = 1;            // RUT del juez (ej. 12345678-9)
+    string name  = 2;            // Nombre completo del juez
+    string role  = 3;            // Rol asignado (DB, DA, A, E, Línea)
+    int32  banca = 4;            // 1 o 2, según la banca asignada
 }
 
-message GetJudgeBancaRequest {
-    string judgeRut = 1;
-    string championshipId = 2;
+// Gimnasta inscrita en una categoría dentro de un campeonato.
+// Refleja las colecciones <categoría> de rosterDB (§6.2).
+message Gymnast {
+    string gymnast_rut = 1;      // RUT de la gimnasta
+    string name        = 2;      // Nombre de la gimnasta
+    string club        = 3;      // Club al que pertenece
+    int32  order       = 4;      // Posición en el orden de paso
 }
 
-message GetJudgeBancaResponse {
-    int32 banca = 1;
-}
+// ---------- Campeonatos ----------
 
+// Crea un nuevo campeonato en el sistema.
 message CreateChampionshipRequest {
-    string name = 1;
+    string name = 1;             // Nombre del campeonato
 }
 
 message CreateChampionshipResponse {
-    string championshipId = 1;
+    string championship_id = 1;  // ID generado del campeonato
 }
 
+// Retorna el campeonato actualmente en curso.
+// Solo hay uno activo a la vez (§3 Campeonato único activo).
 message GetActiveChampionshipRequest {}
 
 message GetActiveChampionshipResponse {
-    string championshipId = 1;
-    string name = 2;
-    string date = 3;
+    string championship_id    = 1; // ID del campeonato activo
+    string name               = 2; // Nombre del campeonato
+    string date               = 3; // Fecha del campeonato
+    repeated string categories = 4; // Categorías del campeonato
 }
 
+// ---------- Categorías ----------
+
+// Retorna todas las categorías de un campeonato.
+// Las categorías se crean dinámicamente desde el Excel (§2.2).
 message GetCategoriesByChampionshipRequest {
-    string championshipId = 1;
+    string championship_id = 1;
 }
 
 message GetCategoriesByChampionshipResponse {
     repeated string categories = 1;
 }
 
-message GetJudgesByChampionshipRequest {
-    string championshipId = 1;
+// ---------- Jueces ----------
+
+// Obtiene el rol y la banca de un juez en el campeonato activo.
+// Usado por el gateway para validar que el juez envíe notas
+// a la banca que le corresponde (§5.1 submitAllScore).
+message GetJudgeRoleByRutRequest {
+    string judge_rut       = 1;  // RUT del juez
+    string championship_id = 2;  // ID del campeonato
 }
 
-message Judge {
-    string rut = 1;
-    string rol = 2;
-    int32 banca = 3;
+message GetJudgeRoleByRutResponse {
+    string role  = 1;            // Rol asignado (DB, DA, A, E, Línea)
+    int32  banca = 2;            // Banca asignada (1 o 2)
+}
+
+// Retorna únicamente la banca asignada a un juez.
+// Variante ligera para validaciones rápidas del gateway.
+message GetJudgeBancaRequest {
+    string judge_rut       = 1;
+    string championship_id = 2;
+}
+
+message GetJudgeBancaResponse {
+    int32 banca = 1;
+}
+
+// Retorna todos los jueces asociados a un campeonato
+// con su banca y rol.
+message GetJudgesByChampionshipRequest {
+    string championship_id = 1;
 }
 
 message GetJudgesByChampionshipResponse {
     repeated Judge judges = 1;
 }
 
-message GetGymnastsByCategoryRequest {
-    string championshipId = 1;
-    string category = 2;
-}
-
-message Gymnast {
-    string gymnastRut = 1;
-    string name = 2;
-    string club = 3;
-    int32 order = 4;
-}
-
-message GetGymnastsByCategoryResponse {
-    repeated Gymnast gymnasts = 1;
-}
-
-message CreateGymnastRequest {
-    string gymnastRut = 1;
-    string name = 2;
-    string club = 3;
-    string category = 4;
-    int32 order = 5;
-}
-
-message CreateGymnastResponse {
-    string gymnastRut = 1;
-}
-
-message UpdateGymnastRequest {
-    string gymnastRut = 1;
-    string name = 2;
-    string club = 3;
-    string category = 4;
-    int32 order = 5;
-}
-
-message UpdateGymnastResponse {
-    bool ok = 1;
-}
-
-message DeleteGymnastRequest {
-    string gymnastRut = 1;
-}
-
-message DeleteGymnastResponse {
-    bool ok = 1;
-}
-
+// Crea un juez y lo asigna a un campeonato con banca y rol.
 message CreateJudgeRequest {
-    string rut = 1;
-    string role = 2;
-    int32 banca = 3;
-    string championshipId = 4;
+    string rut             = 1;  // RUT del juez
+    string name            = 2;  // Nombre completo del juez
+    string role            = 3;  // Rol asignado
+    int32  banca           = 4;  // Banca asignada (1 o 2)
+    string championship_id = 5;  // Campeonato al que se asocia
 }
 
 message CreateJudgeResponse {
-    string judgeRut = 1;
+    string judge_rut = 1;        // RUT del juez creado
 }
 
+// Actualiza rol y/o banca de un juez. Permite corregir
+// asignaciones erróneas sin eliminar y recrear.
 message UpdateJudgeRequest {
-    string judgeRut = 1;
-    string role = 2;
-    int32 banca = 3;
+    string judge_rut       = 1;  // RUT del juez a actualizar
+    string role            = 2;  // Nuevo rol
+    int32  banca           = 3;  // Nueva banca
+    string championship_id = 4;  // Campeonato del juez
 }
 
 message UpdateJudgeResponse {
     bool ok = 1;
 }
 
+// Elimina un juez del sistema.
 message DeleteJudgeRequest {
-    string judgeRut = 1;
+    string judge_rut       = 1;  // RUT del juez a eliminar
+    string championship_id = 2;  // Campeonato del juez
 }
 
 message DeleteJudgeResponse {
     bool ok = 1;
 }
 
+// ---------- Gimnastas ----------
+
+// Retorna todas las gimnastas de una categoría en orden de paso.
+message GetGymnastsByCategoryRequest {
+    string championship_id = 1;
+    string category        = 2;
+}
+
+message GetGymnastsByCategoryResponse {
+    repeated Gymnast gymnasts = 1;
+}
+
+// Crea una gimnasta, la asocia a una categoría y registra
+// su posición en el orden de paso.
+message CreateGymnastRequest {
+    string gymnast_rut     = 1;  // RUT de la gimnasta
+    string name            = 2;  // Nombre de la gimnasta
+    string club            = 3;  // Club al que pertenece
+    string category        = 4;  // Categoría asignada
+    int32  order           = 5;  // Posición en el orden de paso
+    string championship_id = 6;  // Campeonato al que se asocia
+}
+
+message CreateGymnastResponse {
+    string gymnast_rut = 1;      // RUT de la gimnasta creada
+}
+
+// Actualiza información de una gimnasta, incluyendo
+// su posición en el orden de paso.
+message UpdateGymnastRequest {
+    string gymnast_rut     = 1;  // RUT de la gimnasta
+    string name            = 2;  // Nombre actualizado
+    string club            = 3;  // Club actualizado
+    string category        = 4;  // Categoría actualizada
+    int32  order           = 5;  // Posición actualizada
+    string championship_id = 6;  // Campeonato de la gimnasta
+}
+
+message UpdateGymnastResponse {
+    bool ok = 1;
+}
+
+// Elimina una gimnasta del sistema.
+message DeleteGymnastRequest {
+    string gymnast_rut     = 1;  // RUT de la gimnasta a eliminar
+    string championship_id = 2;  // Campeonato de la gimnasta
+}
+
+message DeleteGymnastResponse {
+    bool ok = 1;
+}
+
+// ============================================
+// Definición del servicio gRPC
+// 13 métodos — cobertura completa de §5.3
+// ============================================
+
 service RosterService {
+    // --- Consultas de jueces ---
     rpc GetJudgeRoleByRut (GetJudgeRoleByRutRequest) returns (GetJudgeRoleByRutResponse);
     rpc GetJudgeBanca (GetJudgeBancaRequest) returns (GetJudgeBancaResponse);
+    rpc GetJudgesByChampionship (GetJudgesByChampionshipRequest) returns (GetJudgesByChampionshipResponse);
+
+    // --- Campeonatos ---
     rpc CreateChampionship (CreateChampionshipRequest) returns (CreateChampionshipResponse);
     rpc GetActiveChampionship (GetActiveChampionshipRequest) returns (GetActiveChampionshipResponse);
+
+    // --- Categorías ---
     rpc GetCategoriesByChampionship (GetCategoriesByChampionshipRequest) returns (GetCategoriesByChampionshipResponse);
-    rpc GetJudgesByChampionship (GetJudgesByChampionshipRequest) returns (GetJudgesByChampionshipResponse);
+
+    // --- Gimnastas ---
     rpc GetGymnastsByCategory (GetGymnastsByCategoryRequest) returns (GetGymnastsByCategoryResponse);
     rpc CreateGymnast (CreateGymnastRequest) returns (CreateGymnastResponse);
     rpc UpdateGymnast (UpdateGymnastRequest) returns (UpdateGymnastResponse);
     rpc DeleteGymnast (DeleteGymnastRequest) returns (DeleteGymnastResponse);
+
+    // --- CRUD de jueces ---
     rpc CreateJudge (CreateJudgeRequest) returns (CreateJudgeResponse);
     rpc UpdateJudge (UpdateJudgeRequest) returns (UpdateJudgeResponse);
     rpc DeleteJudge (DeleteJudgeRequest) returns (DeleteJudgeResponse);

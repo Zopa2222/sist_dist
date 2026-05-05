@@ -1,6 +1,8 @@
 """
-Minimal gRPC server for GatewayService.
-Exposes HealthCheck and GetStatus on a dedicated gRPC port.
+gRPC server para GatewayService — infraestructura unicamente.
+Segun especificacion v2, el API Gateway no debe tener proto propio.
+Este servidor solo expone HealthCheck y GetStatus para monitoreo
+de infraestructura Docker/K8s. No parte del dominio de negocio.
 """
 import os
 import sys
@@ -71,5 +73,5 @@ def serve():
     gateway_pb2_grpc.add_GatewayServiceServicer_to_server(GatewayServicer(), server)
     server.add_insecure_port(f"0.0.0.0:{GRPC_PORT}")
     server.start()
-    log.info("Gateway gRPC server running on :%s", GRPC_PORT)
+    log.info("Gateway gRPC server (infra monitoring only) running on :%s", GRPC_PORT)
     return server

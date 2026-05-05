@@ -2,9 +2,16 @@ syntax = "proto3";
 
 package gateway;
 
-// ============================================
-// Gateway Service - Main protobuf
-// ============================================
+// ============================================================
+// DEPRECATED — Segun especificacion v2, el API Gateway no
+// debe tener proto propio. Este proto existe solo para
+// health checks de infraestructura interna (HealthCheck,
+// GetStatus). Los mensajes UserRequest/RosterRequest/etc
+// definidos aqui no son usados por el gateway real — el
+// gateway traduce REST a gRPC usando los protos nativos de
+// cada servicio (user.proto, roster.proto, scoring.proto,
+// results.proto).
+// ============================================================
 
 // Empty request for health check
 message HealthCheckRequest {}
