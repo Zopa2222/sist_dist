@@ -1,0 +1,1115 @@
+--- PAGE 1 ---
+ 
+Sistema de Puntuación Rítmica Chile 
+Especificación Técnica Consolidada 
+Arquitectura de Microservicios · Versión 1.2 · Abril 2026 
+Cliente 
+Rítmica Chile 
+Tipo 
+SRS + Arquitectura 
+Autores 
+Cartes · Laurie · Medina · Soto · 
+Torres 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 1 de 17 
+
+
+--- PAGE 2 ---
+1. Descripción General del Sistema 
+El Gestor de Puntajes Rítmica Chile es una aplicación web orientada a la gestión integral de competencias del 
+torneo nacional de gimnasia rítmica. El sistema permite administrar el ciclo completo de un evento: desde la 
+inscripción de gimnastas y jueces, la evaluación en tiempo real desde dispositivos móviles, hasta la publicación 
+de resultados, generación de reportes y definición de clasificadas a la final nacional. 
+ 
+1.1 Contexto del Torneo 
+Instancia 
+Descripción 
+Clasificatoria Zona Norte 
+2 eventos, duración variable (1 o más días) 
+Clasificatoria Zona Centro 
+2 eventos, duración variable (1 o más días) 
+Clasificatoria Zona Sur 
+2 eventos, duración variable (1 o más días) 
+Final Nacional 
+1 evento, duración variable (1 o más días) 
+Total de eventos 
+7 eventos (2 clasificatorias por zona × 3 zonas + 1 final) 
+ 
+1.2 Arquitectura General 
+El sistema está dockerizado por módulos. En etapas futuras se desplegará en Google Cloud, por lo que la 
+arquitectura es compatible con entornos de nube. La comunicación interna entre microservicios se realiza 
+mediante gRPC, mientras que el gateway expone una API REST al exterior. 
+ 
+1.3 Componentes del Sistema 
+Componente 
+Contenedor 
+Tecnología 
+Responsabilidad Principal 
+Gateway 
+API / Backend 
+Python 
+Punto de entrada único. Traduce REST→gRPC y 
+orquesta los servicios internos. 
+User 
+Microservicio 
+Python 
+Gestión integral de usuarios: jueces y cuentas. 
+Roster 
+Microservicio 
+Go 
+Orden de paso, bancas y listado de jueces 
+inscritos. 
+Scoring 
+Microservicio 
+Go 
+Registro y cálculo de puntajes asignados por los 
+jueces. 
+Results 
+Microservicio 
+Python 
+Publicación y privatización de resultados. 
+Base de datos User 
+Base de datos 
+MongoDB 
+Información sobre jueces y cuentas de usuario. 
+Base de datos Roster 
+Base de datos 
+MongoDB 
+Jueces, gimnastas y campeonatos. 
+Base de datos 
+Scoring 
+Base de datos 
+MongoDB 
+Gimnastas, puntajes y campeonatos. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 2 de 17 
+
+
+--- PAGE 3 ---
+2. Requerimientos Funcionales 
+2.1 Gestión de Eventos y Días de Competencia 
+El sistema debe permitir crear, editar y eliminar eventos (aproximadamente 7 por temporada). Cada evento 
+puede nombrarse libremente o generarse a partir de: zona, instancia (clasificatoria 1, clasificatoria 2 o final), día 
+de competencia y fecha. 
+Cada evento puede estar compuesto por uno o más días de competencia; cada día es una unidad independiente 
+de evaluación. 
+Por cada día se puede subir un archivo Excel con el orden de paso de las gimnastas. El Excel contempla dos 
+bancas de evaluación, y en cada banca puede haber individuales y/o conjuntos. 
+ 
+Modalidad 
+Campos requeridos en el Excel 
+Individuales 
+Nombre de la gimnasta · RUT · Equipo/Club · Categoría 
+Grupales 
+RUT · Equipo/Club · Categoría 
+ 
+2.2 Gestión de Categorías 
+Las categorías se crean dinámicamente a partir de los datos del Excel de orden de paso. El nombre de la 
+categoría determina la banca: sufijo '1' para Banca 1, sufijo '2' para Banca 2 (ej. PEQUE_ML1, PEQUE_ML2). 
+Las categorías son los nodos de la base de datos MongoDB del roster. 
+ 
+2.3 Inscripción de Jueces por Día 
+Por cada día de competencia se pueden inscribir jueces y asignarles un rol. Las cantidades permitidas son: 
+Rol 
+Cantidad de jueces 
+DB (Dificultad B) 
+1 o 2 jueces 
+DA (Dificultad A) 
+1 o 2 jueces 
+A (Artístico) 
+1, 2, 3 o 4 jueces 
+E (Ejecución) 
+1, 2, 3 o 4 jueces 
+Línea 
+Cantidad variable 
+ 
+Un juez pertenece a una banca específica y solo puede tener un rol por banca. Al subir el Excel de jueces, el 
+sistema crea automáticamente las cuentas de usuario correspondientes. 
+ 
+2.4 Administración de Usuarios 
+El sistema cuenta con tres perfiles: 
+Perfil 
+Acceso 
+Administrador 
+Acceso total al sistema. 
+Juez 
+Únicamente a la interfaz de calificación del día en que esté activo. 
+Público 
+Solo lectura de resultados publicados (sin autenticación). 
+ 
+Generación de credenciales automática al inscribir jueces: 
+Gestor de Puntajes Rítmica Chile  ·  Página 3 de 17 
+
+
+--- PAGE 4 ---
+Campo 
+Regla de generación 
+Ejemplo 
+Username 
+nombre + apellido en minúsculas, sin espacios 
+mariagonzalez 
+Contraseña inicial 
+Iniciales en mayúscula + RUT sin puntos ni guión 
+MG212321508 
+Almacenamiento 
+bcrypt con salt rounds ≥ 10 
+— 
+ 
+2.5 Interfaz de Calificación del Juez (Móvil) 
+El juez accede al sistema desde el navegador de su celular. Una vez autenticado, visualiza únicamente a la 
+gimnasta actualmente en evaluación correspondiente a su banca, ingresa su calificación en un formulario simple 
+y la envía. La nota queda registrada en tiempo real. La interfaz debe ser completamente responsiva desde 375px 
+en adelante. 
+ 
+2.6 Cálculo de Puntajes 
+2.6.1 DB y DA (Dificultad B y A) 
+Se inscriben 1 o 2 jueces. Según reglamento, ambos deben registrar la misma nota; el sistema muestra una sola 
+columna. DB y DA se suman en positivo al total. 
+ 
+2.6.2 A (Artístico) y E (Ejecución) 
+Cantidad de jueces 
+Lógica de cálculo 
+1 juez 
+Se usa directamente la nota del juez único. 
+2 jueces 
+Se promedian ambas notas. 
+3 jueces 
+Se promedian las 3 notas. 
+4 jueces 
+Se descartan la nota más alta y la más baja; se promedian las 2 centrales. 
+ 
+Una vez obtenido el promedio, la nota del área se calcula como: 
+Nota_área = 10 − promedio_calculado 
+Las notas de A y E se suman en positivo al total. 
+ 
+2.6.3 Desc (Descuento) 
+Columna de descuento que se resta directamente al puntaje total. Solo el administrador puede ingresar este 
+valor. 
+ 
+2.6.4 Fórmula del Puntaje Final 
+Puntaje Final = DB + DA + (10 − Promedio_A) + (10 − Promedio_E) − Desc 
+ 
+2.7 Alertas de Diferencia entre Jueces (A y E) 
+El sistema verifica automáticamente (en front-end) si las notas de los jueces de A y E incumplen el código de 
+puntuación (diferencia > 0,6). Las celdas o filas involucradas se destacan en rojo. 
+Cantidad de jueces 
+Condición de alerta (diferencia > 0,6) 
+1 juez 
+No aplica. 
+Gestor de Puntajes Rítmica Chile  ·  Página 4 de 17 
+
+
+--- PAGE 5 ---
+Cantidad de jueces 
+Condición de alerta (diferencia > 0,6) 
+2 jueces 
+Diferencia entre las 2 notas > 0,6. 
+3 jueces 
+Diferencia > 0,6 entre cualquier par de las 3 notas. 
+4 jueces 
+Diferencia > 0,6 entre las 2 notas centrales (luego de descartar mayor y 
+menor). 
+ 
+La alerta es visual y no bloquea el flujo; el administrador decide si corregir o no las notas. 
+ 
+2.8 Vista del Administrador — Panel de Control en Tiempo Real 
+Funcionalidad 
+Descripción 
+Selección de gimnasta activa 
+El administrador selecciona por banca qué gimnasta está siendo evaluada. 
+Los jueces de esa banca ven el formulario automáticamente. 
+Grilla en tiempo real 
+Planilla tipo Excel con notas por juez, área calculada, Desc y Puntaje Final. Se 
+actualiza en menos de 2 segundos. 
+CRUD de gimnastas 
+Crear, leer, actualizar y eliminar gimnastas desde el mismo panel. 
+Modificación de notas 
+El administrador puede editar manualmente cualquier nota. El campo Desc es 
+exclusivo del administrador. 
+ 
+2.9 Vista Pública de Resultados 
+Muestra los puntajes de las gimnastas publicadas por el administrador. No requiere autenticación y está 
+ordenada por categorías. 
+ 
+2.10 Ranking por Día y Podio 
+Al finalizar cada día, el sistema muestra un ranking por categoría ordenado de mayor a menor puntaje final. Solo 
+incluye las gimnastas que compitieron ese día (no acumula días anteriores). Destaca las mejores 8 posiciones. 
+ 
+2.11 Exportación de Información 
+Formato 
+Contenido 
+Alcance 
+Excel (.xlsx) editable 
+Orden de paso, notas por juez, totales y ranking. 
+Por día o por evento 
+completo. 
+PDF no editable 
+Mismo contenido en formato oficial con encabezado 
+institucional de Rítmica Chile. 
+Por día o por evento 
+completo. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 5 de 17 
+
+
+--- PAGE 6 ---
+3. Requerimientos No Funcionales 
+Requerimiento 
+Detalle 
+Disponibilidad 
+99.5% uptime durante períodos de competencia activa. 
+Latencia 
+Actualización de notas en pantalla del administrador en menos de 2 segundos. El 
+frontend realiza polling periódico al gateway (intervalo recomendado: 1–2 
+segundos) sobre los endpoints de consulta de resultados. 
+Seguridad 
+Contraseñas almacenadas con bcrypt (salt rounds ≥ 10). El gateway valida que 
+cada juez solo pueda enviar notas a la banca que le corresponde. 
+Escalabilidad 
+Soporte para al menos 50 conexiones simultáneas (jueces + administrador + 
+público). 
+Compatibilidad 
+Chrome 100+, Safari 15+, Firefox 100+. 
+Responsividad 
+Interfaz funcional desde 375px (jueces móviles) hasta 2560px (administrador en 
+pantalla amplia). 
+Persistencia 
+Los datos no deben perderse ante desconexiones temporales. El cliente retoma el 
+estado correcto al reconectarse gracias al polling. 
+Exportación 
+El backend (result-service) es responsable de generar los archivos de reporte. El 
+PDF incluye encabezado institucional oficial de Rítmica Chile. El xlsx es editable. 
+Ambos están disponibles por día o por campeonato completo. 
+Campeonato único activo 
+Solo hay un campeonato en curso a la vez. El administrador y el público siempre 
+ven el evento activo. Los datos de campeonatos anteriores se conservan en base 
+de datos pero no se exponen en la interfaz principal. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 6 de 17 
+
+
+--- PAGE 7 ---
+4. Arquitectura de Microservicios 
+El sistema implementa una arquitectura de microservicios totalmente dockerizada. Cada servicio corre en su 
+propio contenedor y se comunica internamente mediante gRPC de alto rendimiento. El único punto de entrada 
+externo es el API Gateway, que expone REST/HTTP. 
+ 
+4.1 Flujo General de Comunicación 
+•​
+El navegador web (Angular/JavaScript) realiza solicitudes HTTP al Gateway. 
+•​
+El Gateway traduce cada solicitud REST a llamadas gRPC hacia los microservicios correspondientes. 
+•​
+Cada microservicio lee y escribe en su propia base de datos MongoDB (o SQL para usuarios) vía JDBC. 
+ 
+4.2 Servicios y Responsabilidades 
+Servicio 
+Lenguaje 
+Docker 
+Responsabilidad 
+api-gateway 
+Python 
+DockerGateway 
+Orquestador REST→gRPC. Punto de 
+entrada único al backend. 
+user-service 
+Python 
+DockerUser 
+Gestión de usuarios: registro, login, 
+activación/desactivación. 
+roster-service 
+Go 
+DockerRoster 
+Orden de paso, bancas, jueces, CRUD de 
+gimnastas y campeonatos. 
+scoring-service 
+Go 
+DockerScoring 
+Registro, modificación y cálculo de puntajes 
+de gimnastas. 
+result-service 
+Python 
+DockerResult 
+Publicación/privatización de resultados y 
+ranking de campeonato. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 7 de 17 
+
+
+--- PAGE 8 ---
+5. Contratos de API (Métodos gRPC y REST) 
+5.1 api-gateway (REST) 
+Punto de entrada único. Actúa como orquestador REST→gRPC. No tiene proto propio. El frontend realiza polling 
+periódico sobre los endpoints de consulta para mantener el panel en vivo actualizado. 
+ 
+Método 
+Input 
+Output 
+Descripción 
+uploadRosterExcel 
+{file: Excel (.xlsx), 
+championshipId} 
+{ok, inserted} 
+Recibe el Excel del orden de paso, lo 
+reenvía al roster-service vía gRPC e 
+inicializa las categorías y gimnastas en el 
+scoring-service. 
+uploadUserExcel 
+{file: Excel (.xlsx), 
+championshipId} 
+{ok, inserted} 
+Recibe el Excel de jueces, crea las 
+cuentas en user-service y registra los 
+jueces con banca y rol en roster-service. 
+setActiveGymnast 
+{gymnastRut, banca, 
+category} 
+{ok} 
+Marca la gimnasta activa en una banca 
+llamando a 
+scoring-service.setGymnastDisplay. 
+getActiveGymnast 
+{banca} 
+{gymnastRut, 
+name, club, 
+category} 
+Retorna la gimnasta actualmente activa 
+en una banca. Usado por el frontend del 
+juez al cargar la vista (polling). 
+submitAllScore 
+{judgeRut, category, DB, 
+DA, A[], E[], Desc} 
+{ok, total} 
+Valida que el juez pertenezca a la banca 
+correcta (consultando roster-service) y 
+que la gimnasta sea la activa. Envía las 
+notas al scoring-service, que calcula y 
+persiste el total. 
+submitOneScore 
+{judgeRut, category, rol, 
+puntaje} 
+{ok, 
+totalParcial} 
+Valida pertenencia del juez y gimnasta 
+activa. Reenvía la nota individual al 
+scoring-service, que recalcula el total si 
+es posible. 
+updateScore 
+{judgeRut, category, 
+gymnastRut, rol, puntaje} 
+{ok, total} 
+Exclusivo del administrador. Permite 
+editar manualmente cualquier nota ya 
+registrada. Llama a 
+scoring-service.updateScore, que 
+recalcula el total. 
+getCategoria 
+{category} 
+{gymnasts[{na
+me, club, DB, 
+DA, A[], E[], 
+Desc, Total, 
+isPublic}]} 
+Retorna todos los datos de las gimnastas 
+de una categoría. Usado en el panel del 
+administrador (polling). 
+getCurrentChampio
+nship 
+{} 
+{championshi
+pId, name, 
+date, 
+categories[]} 
+Retorna los datos del campeonato 
+actualmente en curso. Solo hay uno 
+activo a la vez. 
+getJudgeDashboard 
+{judgeRut} 
+{banca, rol, 
+category, 
+activeGymnas
+t{name, club}} 
+Retorna el contexto completo que un 
+juez necesita al cargar su vista: banca 
+asignada, rol y gimnasta activa en su 
+banca. 
+getAllUsers 
+{} 
+{users[{judge
+Rut, 
+judgeName, 
+brevet, status, 
+username}]} 
+Retorna todos los usuarios del sistema 
+para el panel de gestión del 
+administrador. 
+Gestor de Puntajes Rítmica Chile  ·  Página 8 de 17 
+
+
+--- PAGE 9 ---
+Método 
+Input 
+Output 
+Descripción 
+login 
+{username, password} 
+{ok, judgeRut, 
+rol} 
+Llama a user-service.Login y retorna 
+confirmación de credenciales junto al rol 
+del usuario. 
+exportReport 
+{championshipId, scope, 
+format} 
+{file: blob} 
+Genera y retorna el archivo de reporte. 
+scope: 'day' o 'championship'. format: 
+'xlsx' o 'pdf'. Delega al result-service. 
+ 
+5.2 user-service (gRPC) 
+Método 
+Input 
+Output 
+Descripción 
+registerUser 
+{judgeRut, judgeName, brevet} 
+{judgeRut, judgeName, 
+brevet, username, 
+password} 
+Crea usuario nuevo o 
+reactiva existente. 
+Genera credenciales 
+automáticamente 
+(username: 
+nombre+apellido sin 
+espacios; password: 
+iniciales mayúscula + 
+RUT sin puntos ni guión) 
+y las retorna en texto 
+plano una sola vez. 
+deactivateAllUsers 
+{} 
+{success, affected} 
+Pone status = false en 
+todos los usuarios sin 
+excepción. Se invoca al 
+cerrar un día de 
+competencia. 
+login 
+{username, password} 
+{status, judgeRut, rol} 
+Valida credenciales. 
+Usuarios inactivos no 
+pueden autenticarse. 
+Retorna también el rol 
+para que el gateway lo 
+incluya en la sesión. 
+getUser 
+{judgeRut} 
+{judgeRut, judgeName, 
+brevet, status, username} 
+Retorna datos de un 
+usuario específico. No 
+expone el campo 
+password. 
+listUsers 
+{} 
+{users[{judgeRut, 
+judgeName, brevet, 
+status, username}]} 
+Retorna el listado 
+completo de usuarios. 
+Usado por el gateway 
+para poblar el panel de 
+gestión del 
+administrador. 
+setUserStatus 
+{judgeRut, status} 
+{ok} 
+Activa o desactiva una 
+cuenta de usuario 
+individualmente. Permite 
+al administrador habilitar 
+o inhabilitar un juez 
+específico sin afectar al 
+resto. 
+ 
+5.3 roster-service (gRPC) 
+Gestor de Puntajes Rítmica Chile  ·  Página 9 de 17 
+
+
+--- PAGE 10 ---
+Método 
+Input 
+Output 
+Descripción 
+getJudgeRoleByRut 
+{judgeRut, 
+championshipId} 
+{role, banca} 
+Obtiene el rol y la banca de un 
+juez en el campeonato activo. 
+Usado por el gateway para 
+validar que el juez envíe notas a 
+la banca que le corresponde. 
+getJudgeBanca 
+{judgeRut, 
+championshipId} 
+{banca} 
+Retorna únicamente la banca 
+asignada a un juez. Variante 
+ligera para validaciones rápidas 
+del gateway. 
+createChampionship 
+{name} 
+{championshipId} 
+Crea un nuevo campeonato en 
+el sistema. 
+getActiveChampionship 
+{} 
+{championshipId, 
+name, date} 
+Retorna el campeonato 
+actualmente en curso. Solo hay 
+uno activo a la vez. 
+getCategoriesByChampions
+hip 
+{championshipId} 
+{categories[]} 
+Retorna todas las categorías de 
+un campeonato. 
+getJudgesByChampionship 
+{championshipId} 
+{judges[{rut, rol, 
+banca}]} 
+Retorna todos los jueces 
+asociados a un campeonato con 
+su banca y rol. 
+getGymnastsByCategory 
+{championshipId, 
+category} 
+{gymnasts[{gymn
+astRut, name, 
+club, order}]} 
+Retorna todas las gimnastas de 
+una categoría en orden de paso. 
+createGymnast 
+{gymnastRut, name, club, 
+category, order} 
+{gymnastRut} 
+Crea una gimnasta, la asocia a 
+una categoría y registra su 
+posición en el orden de paso. 
+updateGymnast 
+{gymnastRut, name, club, 
+category, order} 
+{ok} 
+Actualiza información de una 
+gimnasta, incluyendo su 
+posición en el orden de paso. 
+deleteGymnast 
+{gymnastRut} 
+{ok} 
+Elimina una gimnasta del 
+sistema. 
+createJudge 
+{rut, role, banca, 
+championshipId} 
+{judgeRut} 
+Crea un juez y lo asigna a un 
+campeonato con banca y rol. 
+updateJudge 
+{judgeRut, role, banca} 
+{ok} 
+Actualiza rol y/o banca de un 
+juez. Permite corregir 
+asignaciones erróneas sin 
+eliminar y recrear. 
+deleteJudge 
+{judgeRut} 
+{ok} 
+Elimina un juez del sistema. 
+ 
+5.4 scoring-service (gRPC) 
+Este servicio encapsula toda la lógica de cálculo. Los métodos públicos delegan internamente en funciones 
+privadas que aplican las reglas del reglamento, de modo que el gateway y el frontend nunca calculan ni envían 
+totales — solo notas crudas. 
+ 
+5.4.1 Métodos públicos (expuestos vía gRPC) 
+Método 
+Input 
+Output 
+Descripción 
+initializeChampionship 
+{championship, date, 
+categories[{category, 
+gymnasts[{gymnastRut, 
+name, club, order}]}]} 
+{championship, 
+categories[{category, 
+inserted}]} 
+Inicializa el campeonato 
+activo con sus categorías y 
+gimnastas en orden de paso. 
+Gestor de Puntajes Rítmica Chile  ·  Página 10 de 17 
+
+
+--- PAGE 11 ---
+Método 
+Input 
+Output 
+Descripción 
+storeScore 
+{championship, category, 
+gymnastRut, role, puntaje} 
+{ok, 
+scoreSummary{DB, 
+DA, A[], E[], Desc, 
+Total}} 
+Registra una nota individual 
+para una gimnasta según el 
+rol del juez. Llama 
+internamente a 
+calculateAreaScore y 
+computeFinalTotal para 
+actualizar el total persistido. 
+updateScore 
+{championship, category, 
+gymnastRut, role, index, 
+puntaje} 
+{ok, scoreSummary} 
+Permite al administrador 
+editar una nota ya 
+registrada. Recibe el índice 
+del juez en el caso de A y E. 
+Recalcula el total tras la 
+edición. 
+getFinalResults 
+{championship, category} 
+{gymnasts[{name, 
+club, order, DB, DA, 
+A[], E[], Desc, Total}]} 
+Retorna los resultados 
+completos de todas las 
+gimnastas de una categoría, 
+incluyendo notas 
+individuales de cada juez. 
+getGymnastDisplay 
+{championship, category} 
+{gymnastRut, name, 
+club, DB, DA, A[], E[], 
+Desc, Total} 
+Retorna el estado de puntaje 
+de la gimnasta actualmente 
+en evaluación. 
+setGymnastDisplay 
+{championship, category, 
+gymnastRut} 
+{ok} 
+Define la gimnasta que se 
+está evaluando actualmente 
+en una categoría/banca. 
+getActiveGymnast 
+{banca} 
+{gymnastRut, name, 
+club, category} 
+Retorna la gimnasta activa 
+en una banca determinada. 
+Usado por el frontend del 
+juez en polling. 
+setPublicGymnast 
+{championship, category, 
+gymnastRut} 
+{ok, updated_at} 
+Marca a una gimnasta como 
+pública (isPublic = true). Sus 
+resultados son visibles en la 
+vista pública. 
+setPrivateGymnast 
+{championship, category, 
+gymnastRut} 
+{ok, updated_at} 
+Marca a una gimnasta como 
+privada (isPublic = false). 
+setPublicAllGymnasts 
+{championship} 
+{ok, affected} 
+Publica los resultados de 
+todas las gimnastas del 
+campeonato en un solo 
+paso. 
+getPublicResults 
+{championship, category} 
+{gymnasts[{name, 
+club, order, DB, DA, 
+Desc, Total}]} 
+Retorna los resultados 
+visibles al público. Excluye 
+notas individuales de A y E 
+(solo muestra el área 
+calculada). 
+getCategoryRanking 
+{championship, category} 
+{gymnasts[{position, 
+name, club, Total}]} 
+Retorna el ranking de una 
+categoría ordenado de 
+mayor a menor puntaje final. 
+Destaca las primeras 8 
+posiciones. 
+ 
+5.4.2 Funciones internas de cálculo (privadas, no expuestas por gRPC) 
+Estas funciones son invocadas internamente por storeScore y updateScore. No forman parte del contrato gRPC 
+pero deben estar documentadas para los desarrolladores del servicio. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 11 de 17 
+
+
+--- PAGE 12 ---
+Función 
+Parámetros 
+Retorno 
+Descripción 
+calculateAreaScore(scores, 
+numJudges) 
+scores: []decimal, 
+numJudges: int 
+decimal 
+Aplica la lógica de promediado según 
+la cantidad de jueces (1: directo; 2: 
+promedio; 3: promedio de 3; 4: 
+descarta mayor y menor, promedia las 
+2 centrales) y retorna 10 − promedio. 
+Usada para las áreas A y E. 
+computeFinalTotal(DB, DA, 
+A[], E[], Desc, numJudgesA, 
+numJudgesE) 
+Todas las notas crudas 
++ cantidad de jueces 
+por área 
+decimal 
+Orquesta el cálculo completo: llama a 
+calculateAreaScore para A y E, luego 
+aplica la fórmula DB + DA + areaA + 
+areaE − Desc. Retorna el Total 
+actualizado que se persiste en la base 
+de datos. 
+recalculateGymnast(champio
+nship, category, gymnastRut) 
+IDs de contexto + RUT 
+scoreSum
+mary 
+Recupera todas las notas actuales de 
+una gimnasta desde la base de datos 
+y llama a computeFinalTotal. Invocada 
+por updateScore tras una edición 
+manual del administrador para 
+garantizar consistencia. 
+resolveJudgeIndex(role, 
+judgeRut, championship) 
+role: string, judgeRut: 
+string 
+int 
+Determina el índice de posición de un 
+juez dentro del array A[] o E[] según el 
+orden en que fue registrado en el 
+roster. Necesario para mapear la nota 
+individual al slot correcto del array. 
+ 
+5.5 result-service (gRPC) 
+Además de gestionar la visibilidad de resultados, este servicio es responsable de generar los archivos de 
+exportación. Esta responsabilidad recae aquí porque result-service ya consolida y ordena los datos finales del 
+campeonato, y es la capa natural para aplicar el formato institucional oficial. 
+ 
+Método 
+Input 
+Output 
+Descripción 
+publishOneScore 
+{championship, category, 
+gymnastRut} 
+{ok} 
+Cambia el estado de una 
+gimnasta de 'private' a 'public' 
+(delega en 
+scoring-service.setPublicGymnast
+). 
+privateOneScore 
+{championship, category, 
+gymnastRut} 
+{ok} 
+Cambia el estado de una 
+gimnasta de 'public' a 'private'. 
+publishAllScores 
+{championship} 
+{ok, affected} 
+Al cerrar el campeonato, todos 
+los puntajes quedan públicos en 
+un solo paso. 
+publishCategoryScores 
+{championship, category} 
+{gymnasts[{name, 
+club, order, DB, 
+DA, Desc, Total}]} 
+Retorna los puntajes públicos de 
+una categoría para la vista 
+pública. 
+championshipRanking 
+{championship} 
+{categories[{catego
+ry, 
+gymnasts[{position, 
+name, club, DB, 
+DA, A[], E[], Desc, 
+Total}]}]} 
+Retorna el ranking completo del 
+campeonato por categoría, 
+ordenado de mayor a menor. 
+Incluye todas las notas para la 
+vista del administrador. 
+getDayRanking 
+{championship, category} 
+{gymnasts[{positio
+n, name, club, 
+Total, isTop8}]} 
+Retorna el ranking del día para 
+una categoría. El campo isTop8 
+indica si la gimnasta queda entre 
+Gestor de Puntajes Rítmica Chile  ·  Página 12 de 17 
+
+
+--- PAGE 13 ---
+Método 
+Input 
+Output 
+Descripción 
+las 8 primeras. No acumula días 
+anteriores. 
+exportReport 
+{championship, scope, 
+format} 
+{fileBytes, 
+filename} 
+Genera el archivo de reporte. 
+scope: 'day' para el día en curso 
+o 'championship' para el evento 
+completo. format: 'xlsx' (editable) 
+o 'pdf' (con encabezado 
+institucional de Ritmica Chile). 
+Retorna el archivo en bytes para 
+que el gateway lo descargue al 
+cliente. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 13 de 17 
+
+
+--- PAGE 14 ---
+6. Modelo de Datos 
+6.1 Base de datos SQL — user-service 
+Tabla: users 
+Campo 
+Tipo 
+Restricción 
+Descripción 
+rutJuez 
+STRING 
+PK 
+Clave primaria. Ej: 12345678-9 
+nombreJuez 
+STRING 
+— 
+Nombre completo del usuario. 
+brevet 
+STRING 
+— 
+Número de brevet. 
+status 
+BOOLEAN 
+— 
+true = activo | false = inactivo. 
+username 
+STRING 
+AUTO 
+Generado automáticamente al registrar. 
+password 
+STRING 
+AUTO 
+Generado automáticamente. No se expone en 
+consultas. 
+ 
+6.2 rosterDB — MongoDB 
+Colección organizada por campeonatos. Cada campeonato contiene dos entidades principales: 
+Entidad 
+Campo 
+Tipo 
+Descripción 
+jueces 
+rut 
+string 
+RUT del juez. 
+jueces 
+rol 
+string | enum 
+Rol asignado (DB, DA, A, E, Línea). 
+jueces 
+banca 
+int 
+1 o 2, según la banca asignada. 
+<categoría> (ej. 
+PEQUE_ML1) 
+gymnastName 
+string 
+Nombre de la gimnasta. 
+<categoría> 
+club 
+string 
+Club al que pertenece. 
+<categoría> 
+gymnastRut 
+string 
+RUT de la gimnasta. 
+<categoría> 
+order 
+int 
+Posición de la gimnasta en el orden de 
+paso. Determina la secuencia de 
+evaluación dentro de la categoría. 
+ 
+6.3 scoringDB — MongoDB 
+global_db.gimnasta_activa 
+Campo 
+Tipo 
+Descripción 
+rut 
+string 
+RUT de la gimnasta actualmente en evaluación. 
+updated_at 
+string 
+Timestamp de la última actualización. 
+ 
+<campeonato>.<categoría> — documento por gimnasta 
+Campo 
+Tipo 
+Descripción 
+gymnastRut 
+string 
+RUT de la gimnasta. 
+DB 
+decimal | null 
+Nota de Dificultad B. 
+DA 
+decimal | null 
+Nota de Dificultad A. 
+Gestor de Puntajes Rítmica Chile  ·  Página 14 de 17 
+
+
+--- PAGE 15 ---
+Campo 
+Tipo 
+Descripción 
+A 
+lista[decimal | null] 
+Notas individuales de los jueces Artístico. El índice de cada 
+elemento corresponde al orden de registro del juez (resuelto 
+por resolveJudgeIndex). 
+E 
+lista[decimal | null] 
+Notas individuales de los jueces Ejecución. Mismo criterio de 
+índice que A. 
+Desc 
+decimal | null 
+Descuento aplicado por el administrador. 
+Total 
+decimal | null 
+Puntaje final calculado por computeFinalTotal. Se persiste 
+tras cada storeScore o updateScore. 
+isPublic 
+boolean 
+Indica si los resultados de esta gimnasta son visibles en la 
+vista pública. Valor inicial: false. El administrador lo activa 
+con setPublicGymnast o setPublicAllGymnasts. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 15 de 17 
+
+
+--- PAGE 16 ---
+7. Panel de Administración — Vistas Principales 
+Vista 
+Descripción 
+Dashboard de eventos 
+Listado de los 7 eventos de la temporada con estado: próximo / en curso / 
+cerrado. 
+Gestión del día 
+Subida de Excel de orden de paso e inscripción de jueces por banca y rol. 
+Panel en vivo 
+Grilla en tiempo real, selección de gimnasta activa por banca, CRUD de 
+gimnastas, modificación de notas, campo Desc, alertas en rojo. 
+Publicación de resultados 
+Publicación por lotes con etiqueta de última publicada. 
+Ranking y podio 
+Tabla de posiciones y podio Top 8 por categoría y día. 
+Reportes y exportación 
+Exportación por día o evento completo en Excel (.xlsx) y PDF. 
+Gestión de usuarios 
+Listado de jueces y administradores; activar/desactivar cuentas. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 16 de 17 
+
+
+--- PAGE 17 ---
+8. Glosario y Definiciones 
+Término 
+Definición 
+Evento 
+Una de las 7 instancias del torneo (clasificatoria o final), compuesta por uno o más 
+días. 
+Día de competencia 
+Unidad operativa dentro de un evento; tiene su propio orden de paso, jueces y 
+calificaciones. 
+Banca 
+Grupo de evaluación; cada día tiene Banca 1 y Banca 2 (almacenadas como 
+enteros). 
+Orden de paso 
+Secuencia en que las gimnastas participan durante un día de competencia. Se 
+persiste en el campo 'order' del documento de gimnasta en rosterDB. 
+Categoría 
+Clasificación de las gimnastas; se crea automáticamente desde el Excel. El sufijo 
+del nombre (1 o 2) determina la banca. 
+Rol de juez 
+Función del juez (DB, DA, A, E, Línea) que determina qué aspectos evalúa. 
+Nota área A/E 
+Resultado de 10 − promedio_calculado según la cantidad de jueces de A o E. 
+Calculada por la función interna calculateAreaScore del scoring-service. 
+isPublic 
+Campo booleano en scoringDB que determina si los resultados de una gimnasta 
+son visibles en la vista pública. Valor inicial false; el administrador lo activa 
+individualmente o en bloque. 
+Desc 
+Descuento aplicado únicamente por el administrador que se resta al puntaje total. 
+Alerta de diferencia 
+Indicador visual en rojo (implementado en el frontend) cuando las notas de jueces 
+A o E superan 0,6 de diferencia. No bloquea el flujo ni se valida en el backend. 
+Polling 
+Estrategia de actualización en tiempo real mediante consultas periódicas del 
+frontend al backend (intervalo de 1–2 segundos). Usada para el panel del 
+administrador y la vista del juez. 
+computeFinalTotal 
+Función interna del scoring-service que aplica la fórmula DB + DA + areaA + 
+areaE − Desc y persiste el Total resultante. Se ejecuta tras cada storeScore o 
+updateScore. 
+calculateAreaScore 
+Función interna del scoring-service que aplica la lógica de promediado según el 
+número de jueces y retorna 10 − promedio. Usada para las áreas A y E. 
+resolveJudgeIndex 
+Función interna del scoring-service que determina el índice de un juez en los 
+arrays A[] o E[] según el orden de registro en el roster. 
+API Gateway 
+Servicio de entrada único que expone REST/HTTP al exterior y se comunica 
+internamente por gRPC. 
+gRPC 
+Protocolo de comunicación binario de alto rendimiento usado para la 
+comunicación interna entre microservicios. 
+ 
+Gestor de Puntajes Rítmica Chile  ·  Página 17 de 17 
+
+
