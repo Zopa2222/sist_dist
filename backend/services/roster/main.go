@@ -10,10 +10,14 @@ import (
 	"syscall"
 	"time"
 
+	pb "roster-service/pb"
+
 	"github.com/joho/godotenv"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
@@ -21,31 +25,472 @@ import (
 
 const (
 	ServiceName = "roster-service"
-	Version    = "1.0.0"
+	Version     = "1.0.0"
 )
 
-// Server with MongoDB client
+// ============================================
+// SERVER
+// ============================================
+
 type server struct {
+	pb.UnimplementedRosterServiceServer
 	grpc_health_v1.UnimplementedHealthServer
+
 	client *mongo.Client
 	db     *mongo.Database
 }
 
-// HealthCheck implements the gRPC health check
-func (s *server) HealthCheck(ctx context.Context, req *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {
+// ============================================
+// HEALTH CHECK
+// ============================================
+
+func (s *server) HealthCheck(
+	ctx context.Context,
+	req *grpc_health_v1.HealthCheckRequest,
+) (*grpc_health_v1.HealthCheckResponse, error) {
+
 	return &grpc_health_v1.HealthCheckResponse{
 		Status: grpc_health_v1.HealthCheckResponse_SERVING,
 	}, nil
 }
 
-// Watch implements the gRPC health watch
-func (s *server) Watch(req *grpc_health_v1.HealthCheckRequest, stream grpc_health_v1.Health_WatchServer) error {
+func (s *server) Watch(
+	req *grpc_health_v1.HealthCheckRequest,
+	stream grpc_health_v1.Health_WatchServer,
+) error {
 	return nil
 }
 
-// connectMongo connects to MongoDB
+// ============================================
+// CAMPEONATOS
+// ============================================
+
+func (s *server) CreateChampionship(
+	ctx context.Context,
+	req *pb.CreateChampionshipRequest,
+) (*pb.CreateChampionshipResponse, error) {
+
+	log.Printf("CreateChampionship: %s", req.Name)
+
+	collection := s.db.Collection("championships")
+
+	doc := bson.M{
+		"name":       req.Name,
+		"created_at": time.Now(),
+		"active":     true,
+	}
+
+	result, err := collection.InsertOne(ctx, doc)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.CreateChampionshipResponse{
+		ChampionshipId: fmt.Sprintf("%v", result.InsertedID),
+	}, nil
+}
+
+func (s *server) GetActiveChampionship(
+	ctx context.Context,
+	req *pb.GetActiveChampionshipRequest,
+) (*pb.GetActiveChampionshipResponse, error) {
+
+	collection := s.db.Collection("championships")
+
+	var championship bson.M
+
+	err := collection.FindOne(ctx, bson.M{
+		"active": true,
+	}).Decode(&championship)
+
+	if err != nil {
+		return nil, err
+	}
+
+	name, _ := championship["name"].(string)
+
+	return &pb.GetActiveChampionshipResponse{
+		ChampionshipId: fmt.Sprintf("%v", championship["_id"]),
+		Name:           name,
+		Date:           time.Now().Format("2006-01-02"),
+		Categories:     []string{},
+	}, nil
+}
+
+// ============================================
+// GYMNASTS
+// ============================================
+
+func (s *server) CreateGymnast(
+	ctx context.Context,
+	req *pb.CreateGymnastRequest,
+) (*pb.CreateGymnastResponse, error) {
+
+	log.Printf("CreateGymnast: %s", req.GymnastRut)
+
+	collection := s.db.Collection("gymnasts")
+
+	doc := bson.M{
+		"gymnast_rut":     req.GymnastRut,
+		"name":            req.Name,
+		"club":            req.Club,
+		"category":        req.Category,
+		"order":           req.Order,
+		"championship_id": req.ChampionshipId,
+		"created_at":      time.Now(),
+	}
+
+	_, err := collection.InsertOne(ctx, doc)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.CreateGymnastResponse{
+		GymnastRut: req.GymnastRut,
+	}, nil
+}
+
+func (s *server) UpdateGymnast(
+	ctx context.Context,
+	req *pb.UpdateGymnastRequest,
+) (*pb.UpdateGymnastResponse, error) {
+
+	log.Printf("UpdateGymnast: %s", req.GymnastRut)
+
+	collection := s.db.Collection("gymnasts")
+
+	filter := bson.M{
+		"gymnast_rut":     req.GymnastRut,
+		"championship_id": req.ChampionshipId,
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"name":     req.Name,
+			"club":     req.Club,
+			"category": req.Category,
+			"order":    req.Order,
+		},
+	}
+
+	_, err := collection.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.UpdateGymnastResponse{
+		Ok: true,
+	}, nil
+}
+
+func (s *server) DeleteGymnast(
+	ctx context.Context,
+	req *pb.DeleteGymnastRequest,
+) (*pb.DeleteGymnastResponse, error) {
+
+	log.Printf("DeleteGymnast: %s", req.GymnastRut)
+
+	collection := s.db.Collection("gymnasts")
+
+	filter := bson.M{
+		"gymnast_rut":     req.GymnastRut,
+		"championship_id": req.ChampionshipId,
+	}
+
+	_, err := collection.DeleteOne(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.DeleteGymnastResponse{
+		Ok: true,
+	}, nil
+}
+
+func (s *server) GetGymnastsByCategory(
+	ctx context.Context,
+	req *pb.GetGymnastsByCategoryRequest,
+) (*pb.GetGymnastsByCategoryResponse, error) {
+
+	log.Printf("GetGymnastsByCategory: %s", req.Category)
+
+	collection := s.db.Collection("gymnasts")
+
+	filter := bson.M{
+		"championship_id": req.ChampionshipId,
+		"category":        req.Category,
+	}
+
+	cursor, err := collection.Find(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var gymnasts []*pb.Gymnast
+
+	for cursor.Next(ctx) {
+		var doc bson.M
+
+		if err := cursor.Decode(&doc); err != nil {
+			continue
+		}
+
+		gymnast := &pb.Gymnast{
+			GymnastRut: getString(doc, "gymnast_rut"),
+			Name:       getString(doc, "name"),
+			Club:       getString(doc, "club"),
+			Order:      getInt32(doc, "order"),
+		}
+
+		gymnasts = append(gymnasts, gymnast)
+	}
+
+	return &pb.GetGymnastsByCategoryResponse{
+		Gymnasts: gymnasts,
+	}, nil
+}
+
+// ============================================
+// JUDGES
+// ============================================
+
+func (s *server) CreateJudge(
+	ctx context.Context,
+	req *pb.CreateJudgeRequest,
+) (*pb.CreateJudgeResponse, error) {
+
+	log.Printf("CreateJudge: %s", req.Rut)
+
+	collection := s.db.Collection("judges")
+
+	doc := bson.M{
+		"rut":              req.Rut,
+		"name":             req.Name,
+		"role":             req.Role,
+		"banca":            req.Banca,
+		"championship_id":  req.ChampionshipId,
+		"created_at":       time.Now(),
+	}
+
+	_, err := collection.InsertOne(ctx, doc)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.CreateJudgeResponse{
+		JudgeRut: req.Rut,
+	}, nil
+}
+
+func (s *server) UpdateJudge(
+	ctx context.Context,
+	req *pb.UpdateJudgeRequest,
+) (*pb.UpdateJudgeResponse, error) {
+
+	collection := s.db.Collection("judges")
+
+	filter := bson.M{
+		"rut":              req.JudgeRut,
+		"championship_id":  req.ChampionshipId,
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"role":  req.Role,
+			"banca": req.Banca,
+		},
+	}
+
+	_, err := collection.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.UpdateJudgeResponse{
+		Ok: true,
+	}, nil
+}
+
+func (s *server) DeleteJudge(
+	ctx context.Context,
+	req *pb.DeleteJudgeRequest,
+) (*pb.DeleteJudgeResponse, error) {
+
+	collection := s.db.Collection("judges")
+
+	filter := bson.M{
+		"rut":              req.JudgeRut,
+		"championship_id":  req.ChampionshipId,
+	}
+
+	_, err := collection.DeleteOne(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.DeleteJudgeResponse{
+		Ok: true,
+	}, nil
+}
+
+func (s *server) GetJudgeRoleByRut(
+	ctx context.Context,
+	req *pb.GetJudgeRoleByRutRequest,
+) (*pb.GetJudgeRoleByRutResponse, error) {
+
+	collection := s.db.Collection("judges")
+
+	filter := bson.M{
+		"rut":              req.JudgeRut,
+		"championship_id":  req.ChampionshipId,
+	}
+
+	var judge bson.M
+
+	err := collection.FindOne(ctx, filter).Decode(&judge)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.GetJudgeRoleByRutResponse{
+		Role:  getString(judge, "role"),
+		Banca: getInt32(judge, "banca"),
+	}, nil
+}
+
+func (s *server) GetJudgeBanca(
+	ctx context.Context,
+	req *pb.GetJudgeBancaRequest,
+) (*pb.GetJudgeBancaResponse, error) {
+
+	collection := s.db.Collection("judges")
+
+	filter := bson.M{
+		"rut":              req.JudgeRut,
+		"championship_id":  req.ChampionshipId,
+	}
+
+	var judge bson.M
+
+	err := collection.FindOne(ctx, filter).Decode(&judge)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.GetJudgeBancaResponse{
+		Banca: getInt32(judge, "banca"),
+	}, nil
+}
+
+func (s *server) GetJudgesByChampionship(
+	ctx context.Context,
+	req *pb.GetJudgesByChampionshipRequest,
+) (*pb.GetJudgesByChampionshipResponse, error) {
+
+	collection := s.db.Collection("judges")
+
+	cursor, err := collection.Find(ctx, bson.M{
+		"championship_id": req.ChampionshipId,
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer cursor.Close(ctx)
+
+	var judges []*pb.Judge
+
+	for cursor.Next(ctx) {
+		var doc bson.M
+
+		if err := cursor.Decode(&doc); err != nil {
+			continue
+		}
+
+		judges = append(judges, &pb.Judge{
+			Rut:    getString(doc, "rut"),
+			Name:   getString(doc, "name"),
+			Role:   getString(doc, "role"),
+			Banca:  getInt32(doc, "banca"),
+		})
+	}
+
+	return &pb.GetJudgesByChampionshipResponse{
+		Judges: judges,
+	}, nil
+}
+
+// ============================================
+// CATEGORIES
+// ============================================
+
+func (s *server) GetCategoriesByChampionship(
+	ctx context.Context,
+	req *pb.GetCategoriesByChampionshipRequest,
+) (*pb.GetCategoriesByChampionshipResponse, error) {
+
+	collection := s.db.Collection("gymnasts")
+
+	cursor, err := collection.Distinct(ctx, "category", bson.M{
+		"championship_id": req.ChampionshipId,
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	var categories []string
+
+	for _, c := range cursor {
+		if str, ok := c.(string); ok {
+			categories = append(categories, str)
+		}
+	}
+
+	return &pb.GetCategoriesByChampionshipResponse{
+		Categories: categories,
+	}, nil
+}
+
+// ============================================
+// HELPERS
+// ============================================
+
+func getString(doc bson.M, key string) string {
+	val, ok := doc[key].(string)
+	if !ok {
+		return ""
+	}
+	return val
+}
+
+func getInt32(doc bson.M, key string) int32 {
+	val, ok := doc[key].(int32)
+	if ok {
+		return val
+	}
+
+	intVal, ok := doc[key].(int)
+	if ok {
+		return int32(intVal)
+	}
+
+	return 0
+}
+
+// ============================================
+// MONGODB
+// ============================================
+
 func connectMongo(ctx context.Context, mongoURI string) (*mongo.Client, error) {
-	client, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoURI))
+
+	client, err := mongo.Connect(
+		ctx,
+		options.Client().ApplyURI(mongoURI),
+	)
+
 	if err != nil {
 		return nil, err
 	}
@@ -55,20 +500,24 @@ func connectMongo(ctx context.Context, mongoURI string) (*mongo.Client, error) {
 	}
 
 	log.Println("Connected to MongoDB")
+
 	return client, nil
 }
 
+// ============================================
+// MAIN
+// ============================================
+
 func main() {
-	// Load .env file
+
 	err := godotenv.Load()
 	if err != nil {
-		log.Println("No .env file found, using system environment variables")
+		log.Println("No .env file found")
 	}
 
-	// Get environment variables with defaults
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "8002"
+		port = "50051"
 	}
 
 	dbHost := os.Getenv("DB_HOST")
@@ -86,64 +535,75 @@ func main() {
 		dbName = "roster_db"
 	}
 
-	// Build MongoDB URI
-	mongoURI := fmt.Sprintf("mongodb://%s:%s", dbHost, dbPort)
+	mongoURI := fmt.Sprintf(
+		"mongodb://%s:%s",
+		dbHost,
+		dbPort,
+	)
 
-	// Connect to MongoDB
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		10*time.Second,
+	)
+
 	defer cancel()
 
 	client, err := connectMongo(ctx, mongoURI)
 	if err != nil {
-		log.Printf("Error connecting to MongoDB: %v", err)
-		// Continue without MongoDB connection - service can still serve health checks
-	} else {
-		defer client.Disconnect(context.Background())
+		log.Fatalf("Mongo error: %v", err)
 	}
 
-	// Create listener
+	defer client.Disconnect(context.Background())
+
 	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
-		log.Fatalf("failed to listen: %v", err)
+		log.Fatalf("listen error: %v", err)
 	}
 
-	// Create gRPC server
-	s := grpc.NewServer()
+	grpcServer := grpc.NewServer()
 
-	// Register health server
-	var srv *server
-	if client != nil {
-		srv = &server{
-			client: client,
-			db:     client.Database(dbName),
-		}
-	} else {
-		srv = &server{
-			client: client,
-		}
+	srv := &server{
+		client: client,
+		db:     client.Database(dbName),
 	}
 
-	grpc_health_v1.RegisterHealthServer(s, srv)
-	reflection.Register(s)
+	grpc_health_v1.RegisterHealthServer(grpcServer, srv)
 
-	log.Printf("%s v%s starting on port %s", ServiceName, Version, port)
-	if client != nil {
-		log.Printf("Connected to MongoDB (%s:%s/%s)", dbHost, dbPort, dbName)
-	}
+	pb.RegisterRosterServiceServer(grpcServer, srv)
 
-	// Handle shutdown
+	reflection.Register(grpcServer)
+
+	log.Printf(
+		"%s v%s running on :%s",
+		ServiceName,
+		Version,
+		port,
+	)
+
+	log.Printf(
+		"MongoDB connected (%s:%s/%s)",
+		dbHost,
+		dbPort,
+		dbName,
+	)
+
 	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+
+	signal.Notify(
+		sigCh,
+		syscall.SIGINT,
+		syscall.SIGTERM,
+	)
 
 	go func() {
 		<-sigCh
-		log.Println("shutting down...")
-		s.GracefulStop()
+
+		log.Println("Shutting down gRPC server...")
+
+		grpcServer.GracefulStop()
 	}()
 
-	if err := s.Serve(lis); err != nil {
-		log.Fatalf("failed to serve: %v", err)
+	if err := grpcServer.Serve(lis); err != nil {
+		log.Fatalf("Serve error: %v", err)
 	}
-
-	fmt.Println("Roster service stopped")
 }

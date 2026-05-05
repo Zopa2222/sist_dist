@@ -1,179 +1,159 @@
 syntax = "proto3";
 
-package roster;
+package gateway;
 
-option go_package = "roster-service/pb";
+option go_package = "gateway-service/pb";
 
 // ============================================
-// Gateway Service - For communication with other services
+// API Gateway — Orquestador REST → gRPC
+// Spec: §5.1 api-gateway (REST)
 // ============================================
-
-message GatewayHealthCheckRequest {}
-
-message GatewayHealthCheckResponse {
-    string status = 1;
-    string service = 2;
-}
-
-message GatewayStatusRequest {}
-
-message GatewayStatusResponse {
-    bool user_service_available = 1;
-    bool roster_service_available = 2;
-    bool scoring_service_available = 3;
-    bool results_service_available = 4;
-    bool success = 5;
-    string message = 6;
-}
-
-// Roster notifications for other services
-message RosterCreatedNotification {
-    string roster_id = 1;
-    string team_name = 2;
-    string club = 3;
-    repeated string gymnast_ids = 4;
-    string timestamp = 5;
-}
-
-message RosterUpdatedNotification {
-    string roster_id = 1;
-    string team_name = 2;
-    repeated string gymnast_ids = 3;
-    string timestamp = 4;
-}
-
-message RosterDeletedNotification {
-    string roster_id = 1;
-    string timestamp = 2;
-}
-
-// Gymnast
-
-message GetGymnastRoleByRutRequest {
-    string rut = 1;
-    string brevet_id = 2;
-}
-
-message GetGymnastRoleByRutResponse {
-    string role = 1;
-}
-
-message CreateGymnastRequest {
-    string name = 1;
-    string rut = 2;
-    string club = 3;
-    string category_id = 4;
-}
-
-message CreateGymnastResponse {
-    string gymnast_id = 1;
-}
-
-message UpdateGymnastRequest {
-    string gymnast_id = 1;
-    string name = 2;
-    string club = 3;
-    string category_id = 4;
-}
-
-message UpdateGymnastResponse {
-    bool ok = 1;
-}
-
-message DeleteGymnastRequest {
-    string gymnast_id = 1;
-}
-
-message DeleteGymnastResponse {
-    bool ok = 1;
-}
-
-// Championship
-
-message CreateChampionshipRequest {
-    string name = 1;
-}
-
-message CreateChampionshipResponse {
-    string championship_id = 1;
-}
-
-message GetCategoriesByChampionshipRequest {
-    string championship_id = 1;
-}
-
-message GetCategoriesByChampionshipResponse {
-    repeated string categories = 1;
-}
-
-// Judges
-
-message Judge {
-    string judge_id = 1;
-    string rut = 2;
-    string role = 3;
-    string banca = 4;
-}
-
-message GetJudgesByChampionshipRequest {
-    string championship_id = 1;
-}
-
-message GetJudgesByChampionshipResponse {
-    repeated Judge judges = 1;
-}
-
-message CreateJudgeRequest {
-    string rut = 1;
-    string role = 2;
-    string banca = 3;
-    string championship_id = 4;
-}
-
-message CreateJudgeResponse {
-    string judge_id = 1;
-}
-
-message UpdateJudgeRequest {
-    string judge_id = 1;
-    string role = 2;
-    string banca = 3;
-}
-
-message UpdateJudgeResponse {
-    bool ok = 1;
-}
-
-message DeleteJudgeRequest {
-    string judge_id = 1;
-}
-
-message DeleteJudgeResponse {
-    bool ok = 1;
-}
-
-service GatewayService {
-    rpc HealthCheck (GatewayHealthCheckRequest) returns (GatewayHealthCheckResponse);
-    rpc GetStatus (GatewayStatusRequest) returns (GatewayStatusResponse);
-    
-    // Roster notifications
-    rpc NotifyRosterCreated (RosterCreatedNotification) returns (GatewayHealthCheckResponse);
-    rpc NotifyRosterUpdated (RosterUpdatedNotification) returns (GatewayHealthCheckResponse);
-    rpc NotifyRosterDeleted (RosterDeletedNotification) returns (GatewayHealthCheckResponse);
-
-    // Gymnast
-    rpc GetGymnastRoleByRut (GetGymnastRoleByRutRequest) returns (GetGymnastRoleByRutResponse);
-    rpc CreateGymnast (CreateGymnastRequest) returns (CreateGymnastResponse);
-    rpc UpdateGymnast (UpdateGymnastRequest) returns (UpdateGymnastResponse);
-    rpc DeleteGymnast (DeleteGymnastRequest) returns (DeleteGymnastResponse);
-
-    // Championship
-    rpc CreateChampionship (CreateChampionshipRequest) returns (CreateChampionshipResponse);
-    rpc GetCategoriesByChampionship (GetCategoriesByChampionshipRequest) returns (GetCategoriesByChampionshipResponse);
-
-    // Judges
-    rpc GetJudgesByChampionship (GetJudgesByChampionshipRequest) returns (GetJudgesByChampionshipResponse);
-    rpc CreateJudge (CreateJudgeRequest) returns (CreateJudgeResponse);
-    rpc UpdateJudge (UpdateJudgeRequest) returns (UpdateJudgeResponse);
-    rpc DeleteJudge (DeleteJudgeRequest) returns (DeleteJudgeResponse);
-}
+//
+// El API Gateway es el punto de entrada ÚNICO al backend.
+// Expone endpoints REST/HTTP al frontend (Angular/JavaScript)
+// y traduce cada solicitud a llamadas gRPC hacia los
+// microservicios internos.
+//
+// NO tiene proto propio porque:
+//   1. No es un servicio gRPC — solo CONSUME servicios gRPC
+//   2. Expone REST/HTTP al exterior
+//   3. Los servicios internos no son accesibles directamente
+//      fuera de la red Docker
+//
+// ============================================
+// Métodos REST orquestados (ref §5.1)
+// ============================================
+//
+// --- Gestión de Roster y Usuarios ---
+//
+//   uploadRosterExcel
+//     Input:  {file: Excel (.xlsx), championshipId}
+//     Output: {ok, inserted}
+//     Desc:   Recibe el Excel del orden de paso, lo reenvía al
+//             roster-service vía gRPC e inicializa las categorías
+//             y gimnastas en el scoring-service.
+//     Llama:  roster-service + scoring-service.initializeChampionship
+//
+//   uploadUserExcel
+//     Input:  {file: Excel (.xlsx), championshipId}
+//     Output: {ok, inserted}
+//     Desc:   Recibe el Excel de jueces, crea las cuentas en
+//             user-service y registra los jueces con banca y rol
+//             en roster-service.
+//     Llama:  user-service.registerUser + roster-service.createJudge
+//
+// --- Gimnasta Activa ---
+//
+//   setActiveGymnast
+//     Input:  {gymnastRut, banca, category}
+//     Output: {ok}
+//     Desc:   Marca la gimnasta activa en una banca llamando a
+//             scoring-service.setGymnastDisplay.
+//     Llama:  scoring-service.setGymnastDisplay
+//
+//   getActiveGymnast
+//     Input:  {banca}
+//     Output: {gymnastRut, name, club, category}
+//     Desc:   Retorna la gimnasta actualmente activa en una banca.
+//             Usado por el frontend del juez al cargar la vista (polling).
+//     Llama:  scoring-service.getActiveGymnast
+//
+// --- Calificación ---
+//
+//   submitAllScore
+//     Input:  {judgeRut, category, DB, DA, A[], E[], Desc}
+//     Output: {ok, total}
+//     Desc:   Valida que el juez pertenezca a la banca correcta
+//             (consultando roster-service.getJudgeRoleByRut) y que
+//             la gimnasta sea la activa. Envía las notas al
+//             scoring-service, que calcula y persiste el total.
+//     Llama:  roster-service.getJudgeRoleByRut + scoring-service.storeScore
+//
+//   submitOneScore
+//     Input:  {judgeRut, category, rol, puntaje}
+//     Output: {ok, totalParcial}
+//     Desc:   Valida pertenencia del juez y gimnasta activa.
+//             Reenvía la nota individual al scoring-service, que
+//             recalcula el total si es posible.
+//     Llama:  roster-service.getJudgeBanca + scoring-service.storeScore
+//
+//   updateScore
+//     Input:  {judgeRut, category, gymnastRut, rol, puntaje}
+//     Output: {ok, total}
+//     Desc:   Exclusivo del administrador. Permite editar manualmente
+//             cualquier nota ya registrada.
+//     Llama:  scoring-service.updateScore
+//
+// --- Consultas ---
+//
+//   getCategoria
+//     Input:  {category}
+//     Output: {gymnasts[{name, club, DB, DA, A[], E[], Desc, Total, isPublic}]}
+//     Desc:   Retorna todos los datos de las gimnastas de una categoría.
+//             Usado en el panel del administrador (polling).
+//     Llama:  scoring-service.getFinalResults
+//
+//   getCurrentChampionship
+//     Input:  {}
+//     Output: {championshipId, name, date, categories[]}
+//     Desc:   Retorna los datos del campeonato actualmente en curso.
+//             Solo hay uno activo a la vez.
+//     Llama:  roster-service.getActiveChampionship
+//
+//   getJudgeDashboard
+//     Input:  {judgeRut}
+//     Output: {banca, rol, category, activeGymnast{name, club}}
+//     Desc:   Retorna el contexto completo que un juez necesita al
+//             cargar su vista: banca asignada, rol y gimnasta activa
+//             en su banca.
+//     Llama:  roster-service.getJudgeRoleByRut + scoring-service.getActiveGymnast
+//
+// --- Usuarios ---
+//
+//   getAllUsers
+//     Input:  {}
+//     Output: {users[{judgeRut, judgeName, brevet, status, username}]}
+//     Desc:   Retorna todos los usuarios del sistema para el panel
+//             de gestión del administrador.
+//     Llama:  user-service.listUsers
+//
+//   login
+//     Input:  {username, password}
+//     Output: {ok, judgeRut, rol}
+//     Desc:   Llama a user-service.Login y retorna confirmación de
+//             credenciales junto al rol del usuario.
+//     Llama:  user-service.login
+//
+// --- Publicación de resultados ---
+//
+//   publishOneScore
+//     Input:  {championshipId, category, gymnastRut}
+//     Output: {ok}
+//     Desc:   Publica los resultados de una gimnasta individual.
+//     Llama:  result-service.publishOneScore
+//
+//   privateOneScore
+//     Input:  {championshipId, category, gymnastRut}
+//     Output: {ok}
+//     Desc:   Privatiza los resultados de una gimnasta individual.
+//     Llama:  result-service.privateOneScore
+//
+//   publishAllScores
+//     Input:  {championshipId}
+//     Output: {ok, affected}
+//     Desc:   Publica todos los resultados del campeonato.
+//     Llama:  result-service.publishAllScores
+//
+// --- Reportes ---
+//
+//   exportReport
+//     Input:  {championshipId, scope, format}
+//     Output: {file: blob}
+//     Desc:   Genera y retorna el archivo de reporte.
+//             scope: 'day' o 'championship'. format: 'xlsx' o 'pdf'.
+//     Llama:  result-service.exportReport
+//
+// ============================================
+// Nota: El frontend realiza polling periódico (1–2s) sobre los
+// endpoints de consulta para mantener el panel en vivo.
+// ============================================
