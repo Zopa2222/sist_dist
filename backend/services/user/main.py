@@ -1,14 +1,20 @@
-"""
-User Service - Main Application
-FastAPI + gRPC for user management with MySQL
-"""
-import os
+import logging
+import threading
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
+
+from config import settings
+from database import init_db, ping_db
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
 
 app = FastAPI(title="User Service", version="1.0.0")
 
-# CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -28,10 +34,24 @@ async def health():
     return {"status": "healthy"}
 
 
+@app.get("/db/health")
+async def db_health():
+    try:
+        ping_db()
+        return {"status": "healthy", "database": "connected"}
+    except SQLAlchemyError as exc:
+        return {"status": "unhealthy", "database": "disconnected", "error": str(exc)}
+
+
 if __name__ == "__main__":
     import uvicorn
-    
-    host = os.getenv("USER_HOST", "0.0.0.0")
-    port = int(os.getenv("PORT", "8001"))
-    
-    uvicorn.run(app, host=host, port=port)
+
+    from grpc_server import serve as serve_grpc
+
+    grpc_server = serve_grpc()
+    grpc_thread = threading.Thread(
+        target=grpc_server.wait_for_termination, daemon=True
+    )
+    grpc_thread.start()
+
+    uvicorn.run(app, host=settings.http_host, port=settings.http_port)

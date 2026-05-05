@@ -1,0 +1,31 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class Settings:
+    http_host = os.getenv("USER_HOST", "0.0.0.0")
+    http_port = int(os.getenv("PORT", "8001"))
+    grpc_port = int(os.getenv("GRPC_PORT", "50055"))
+
+    db_host = os.getenv("DB_HOST", "user-db")
+    db_port = int(os.getenv("DB_PORT", "3306"))
+    db_name = os.getenv("DB_NAME", "user_db")
+    db_user = os.getenv("DB_USER", "user")
+    db_password = os.getenv("DB_PASSWORD", "pass")
+
+    bcrypt_rounds = int(os.getenv("BCRYPT_ROUNDS", "12"))
+    admin_username = os.getenv("ADMIN_USERNAME", "")
+    admin_password = os.getenv("ADMIN_PASSWORD", "")
+
+    @property
+    def database_url(self):
+        return (
+            f"mysql+pymysql://{self.db_user}:{self.db_password}"
+            f"@{self.db_host}:{self.db_port}/{self.db_name}"
+        )
+
+
+settings = Settings()

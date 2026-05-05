@@ -150,6 +150,7 @@ async def login(username: str = Query(...), password: str = Query(...)):
         return {
             "status": resp.status,
             "rut": resp.rut,
+            "brevet": resp.brevet,
         }
     except grpc.RpcError as e:
         log.error("login failed: %s", e)

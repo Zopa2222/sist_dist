@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\nuser.proto\x12\x04user\"B\n\x13RegisterUserRequest\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\"g\n\x14RegisterUserResponse\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\x12\x10\n\x08username\x18\x04 \x01(\t\x12\x10\n\x08password\x18\x05 \x01(\t\"\x1b\n\x19\x44\x65\x61\x63tivateAllUsersRequest\"?\n\x1a\x44\x65\x61\x63tivateAllUsersResponse\x12\x0f\n\x07success\x18\x01 \x01(\x08\x12\x10\n\x08\x61\x66\x66\x65\x63ted\x18\x02 \x01(\x05\"2\n\x0cLoginRequest\x12\x10\n\x08username\x18\x01 \x01(\t\x12\x10\n\x08password\x18\x02 \x01(\t\",\n\rLoginResponse\x12\x0e\n\x06status\x18\x01 \x01(\t\x12\x0b\n\x03rut\x18\x02 \x01(\t\"\x1d\n\x0eGetUserRequest\x12\x0b\n\x03rut\x18\x01 \x01(\t\"`\n\x0fGetUserResponse\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\x12\x0e\n\x06status\x18\x04 \x01(\x08\x12\x10\n\x08username\x18\x05 \x01(\t\"\x16\n\x14ServiceStatusRequest\"7\n\x15ServiceStatusResponse\x12\x0e\n\x06\x61\x63tive\x18\x01 \x01(\x08\x12\x0e\n\x06status\x18\x02 \x01(\t\"\x12\n\x10ListUsersRequest\"U\n\x04User\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\x12\x0e\n\x06status\x18\x04 \x01(\x08\x12\x10\n\x08username\x18\x05 \x01(\t\".\n\x11ListUsersResponse\x12\x19\n\x05users\x18\x01 \x03(\x0b\x32\n.user.User\"3\n\x14SetUserStatusRequest\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06status\x18\x02 \x01(\x08\"#\n\x15SetUserStatusResponse\x12\n\n\x02ok\x18\x01 \x01(\x08\x32\x9f\x03\n\x0bUserService\x12\x45\n\x0cRegisterUser\x12\x19.user.RegisterUserRequest\x1a\x1a.user.RegisterUserResponse\x12W\n\x12\x44\x65\x61\x63tivateAllUsers\x12\x1f.user.DeactivateAllUsersRequest\x1a .user.DeactivateAllUsersResponse\x12\x30\n\x05Login\x12\x12.user.LoginRequest\x1a\x13.user.LoginResponse\x12\x36\n\x07GetUser\x12\x14.user.GetUserRequest\x1a\x15.user.GetUserResponse\x12<\n\tListUsers\x12\x16.user.ListUsersRequest\x1a\x17.user.ListUsersResponse\x12H\n\rSetUserStatus\x12\x1a.user.SetUserStatusRequest\x1a\x1b.user.SetUserStatusResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\nuser.proto\x12\x04user\"B\n\x13RegisterUserRequest\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\"g\n\x14RegisterUserResponse\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\x12\x10\n\x08username\x18\x04 \x01(\t\x12\x10\n\x08password\x18\x05 \x01(\t\"\x1b\n\x19\x44\x65\x61\x63tivateAllUsersRequest\"?\n\x1a\x44\x65\x61\x63tivateAllUsersResponse\x12\x0f\n\x07success\x18\x01 \x01(\x08\x12\x10\n\x08\x61\x66\x66\x65\x63ted\x18\x02 \x01(\x05\"2\n\x0cLoginRequest\x12\x10\n\x08username\x18\x01 \x01(\t\x12\x10\n\x08password\x18\x02 \x01(\t\"<\n\rLoginResponse\x12\x0e\n\x06status\x18\x01 \x01(\t\x12\x0b\n\x03rut\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\"\x1d\n\x0eGetUserRequest\x12\x0b\n\x03rut\x18\x01 \x01(\t\"`\n\x0fGetUserResponse\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\x12\x0e\n\x06status\x18\x04 \x01(\x08\x12\x10\n\x08username\x18\x05 \x01(\t\"\x16\n\x14ServiceStatusRequest\"7\n\x15ServiceStatusResponse\x12\x0e\n\x06\x61\x63tive\x18\x01 \x01(\x08\x12\x0e\n\x06status\x18\x02 \x01(\t\"\x12\n\x10ListUsersRequest\"U\n\x04User\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06nombre\x18\x02 \x01(\t\x12\x0e\n\x06\x62revet\x18\x03 \x01(\t\x12\x0e\n\x06status\x18\x04 \x01(\x08\x12\x10\n\x08username\x18\x05 \x01(\t\".\n\x11ListUsersResponse\x12\x19\n\x05users\x18\x01 \x03(\x0b\x32\n.user.User\"3\n\x14SetUserStatusRequest\x12\x0b\n\x03rut\x18\x01 \x01(\t\x12\x0e\n\x06status\x18\x02 \x01(\x08\"#\n\x15SetUserStatusResponse\x12\n\n\x02ok\x18\x01 \x01(\x08\x32\x9f\x03\n\x0bUserService\x12\x45\n\x0cRegisterUser\x12\x19.user.RegisterUserRequest\x1a\x1a.user.RegisterUserResponse\x12W\n\x12\x44\x65\x61\x63tivateAllUsers\x12\x1f.user.DeactivateAllUsersRequest\x1a .user.DeactivateAllUsersResponse\x12\x30\n\x05Login\x12\x12.user.LoginRequest\x1a\x13.user.LoginResponse\x12\x36\n\x07GetUser\x12\x14.user.GetUserRequest\x1a\x15.user.GetUserResponse\x12<\n\tListUsers\x12\x16.user.ListUsersRequest\x1a\x17.user.ListUsersResponse\x12H\n\rSetUserStatus\x12\x1a.user.SetUserStatusRequest\x1a\x1b.user.SetUserStatusResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -42,25 +42,25 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_LOGINREQUEST']._serialized_start=287
   _globals['_LOGINREQUEST']._serialized_end=337
   _globals['_LOGINRESPONSE']._serialized_start=339
-  _globals['_LOGINRESPONSE']._serialized_end=383
-  _globals['_GETUSERREQUEST']._serialized_start=385
-  _globals['_GETUSERREQUEST']._serialized_end=414
-  _globals['_GETUSERRESPONSE']._serialized_start=416
-  _globals['_GETUSERRESPONSE']._serialized_end=512
-  _globals['_SERVICESTATUSREQUEST']._serialized_start=514
-  _globals['_SERVICESTATUSREQUEST']._serialized_end=536
-  _globals['_SERVICESTATUSRESPONSE']._serialized_start=538
-  _globals['_SERVICESTATUSRESPONSE']._serialized_end=593
-  _globals['_LISTUSERSREQUEST']._serialized_start=595
-  _globals['_LISTUSERSREQUEST']._serialized_end=613
-  _globals['_USER']._serialized_start=615
-  _globals['_USER']._serialized_end=700
-  _globals['_LISTUSERSRESPONSE']._serialized_start=702
-  _globals['_LISTUSERSRESPONSE']._serialized_end=748
-  _globals['_SETUSERSTATUSREQUEST']._serialized_start=750
-  _globals['_SETUSERSTATUSREQUEST']._serialized_end=801
-  _globals['_SETUSERSTATUSRESPONSE']._serialized_start=803
-  _globals['_SETUSERSTATUSRESPONSE']._serialized_end=838
-  _globals['_USERSERVICE']._serialized_start=841
-  _globals['_USERSERVICE']._serialized_end=1256
+  _globals['_LOGINRESPONSE']._serialized_end=399
+  _globals['_GETUSERREQUEST']._serialized_start=401
+  _globals['_GETUSERREQUEST']._serialized_end=430
+  _globals['_GETUSERRESPONSE']._serialized_start=432
+  _globals['_GETUSERRESPONSE']._serialized_end=528
+  _globals['_SERVICESTATUSREQUEST']._serialized_start=530
+  _globals['_SERVICESTATUSREQUEST']._serialized_end=552
+  _globals['_SERVICESTATUSRESPONSE']._serialized_start=554
+  _globals['_SERVICESTATUSRESPONSE']._serialized_end=609
+  _globals['_LISTUSERSREQUEST']._serialized_start=611
+  _globals['_LISTUSERSREQUEST']._serialized_end=629
+  _globals['_USER']._serialized_start=631
+  _globals['_USER']._serialized_end=716
+  _globals['_LISTUSERSRESPONSE']._serialized_start=718
+  _globals['_LISTUSERSRESPONSE']._serialized_end=764
+  _globals['_SETUSERSTATUSREQUEST']._serialized_start=766
+  _globals['_SETUSERSTATUSREQUEST']._serialized_end=817
+  _globals['_SETUSERSTATUSRESPONSE']._serialized_start=819
+  _globals['_SETUSERSTATUSRESPONSE']._serialized_end=854
+  _globals['_USERSERVICE']._serialized_start=857
+  _globals['_USERSERVICE']._serialized_end=1272
 # @@protoc_insertion_point(module_scope)

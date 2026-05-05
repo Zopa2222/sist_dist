@@ -35,7 +35,8 @@ message LoginRequest {
 message LoginResponse {
     string status = 1;
     string rut = 2;
-    }
+    string brevet = 3;
+}
 
 message GetUserRequest {
     string rut = 1;

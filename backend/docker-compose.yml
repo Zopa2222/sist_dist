@@ -142,8 +142,15 @@ services:
       DB_HOST: user-db
       DB_PORT: ${MYSQL_PORT:-3306}
       DB_NAME: ${MYSQL_DATABASE:-user_db}
+      DB_USER: ${MYSQL_USER:-user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-pass}
+      GRPC_PORT: ${USER_GRPC_PORT:-50055}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:
       - "${USER_PORT:-8001}:8001"
+      - "${USER_GRPC_PORT:-50055}:50055"
     networks:
       - internal-network
     depends_on:
@@ -233,4 +240,4 @@ volumes:
   user-db-data:
   roster-db-data:
   scoring-db-data:
-  results-db-data:
+  results-db-data:
