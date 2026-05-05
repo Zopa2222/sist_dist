@@ -4,23 +4,6 @@ services:
   # ============================================
   # Bases de Datos (todas MongoDB)
   # ============================================
-  gateway-db:
-    image: mongo:7.0
-    container_name: gateway-db
-    environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDB_GATEWAY:-gateway_db}
-    ports:
-      - "27020:27017"
-    volumes:
-      - gateway-db-data:/data/db
-    networks:
-      - internal-network
-    healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   user-db:
     image: mysql:8.0
     container_name: user-db
@@ -75,23 +58,6 @@ services:
       timeout: 5s
       retries: 5
 
-  results-db:
-    image: mongo:7.0
-    container_name: results-db
-    environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDB_RESULTS:-results_db}
-    ports:
-      - "27019:27017"
-    volumes:
-      - results-db-data:/data/db
-    networks:
-      - internal-network
-    healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
 
 
   # ============================================
@@ -105,9 +71,6 @@ services:
     environment:
       PORT: ${GATEWAY_PORT:-8000}
       GATEWAY_HOST: ${GATEWAY_HOST:-0.0.0.0}
-      DB_HOST: gateway-db
-      DB_PORT: ${MONGO_PORT:-27017}
-      DB_NAME: ${MONGO_INITDB_GATEWAY:-gateway_db}
       USER_SERVICE_HOST: user-service
       USER_SERVICE_PORT: ${USER_GRPC_PORT:-50055}
       ROSTER_SERVICE_HOST: roster-service
@@ -122,9 +85,6 @@ services:
       - "${GATEWAY_GRPC_PORT:-50050}:50050"
     networks:
       - internal-network
-    depends_on:
-      gateway-db:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 30s
@@ -218,9 +178,6 @@ services:
     container_name: results-service
     environment:
       GRPC_PORT: ${RESULTS_PORT:-50054}
-      DB_HOST: results-db
-      DB_PORT: 27017
-      DB_NAME: results_db
       SCORING_SERVICE_HOST: scoring-service
       SCORING_SERVICE_PORT: 50051
       ROSTER_SERVICE_HOST: roster-service
@@ -230,8 +187,6 @@ services:
     networks:
       - internal-network
     depends_on:
-      results-db:
-        condition: service_healthy
       scoring-service:
         condition: service_started
       roster-service:
@@ -248,8 +203,6 @@ networks:
 # Volúmenes
 # ============================================
 volumes:
-  gateway-db-data:
   user-db-data:
   roster-db-data:
   scoring-db-data:
-  results-db-data:
