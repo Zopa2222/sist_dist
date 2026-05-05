@@ -1,20 +1,21 @@
 syntax = "proto3";
 
-package user;
-
-option python_generic_services = true;
+package gateway;
 
 // ============================================
-// Gateway Service - For communication with other services
+// Gateway Service - Main protobuf
 // ============================================
 
-message GatewayHealthCheckRequest {}
+// Empty request for health check
+message HealthCheckRequest {}
 
-message GatewayHealthCheckResponse {
+// Health check response
+message HealthCheckResponse {
     string status = 1;
     string service = 2;
 }
 
+// Gateway status request
 message GatewayStatusRequest {}
 
 message GatewayStatusResponse {
@@ -26,33 +27,157 @@ message GatewayStatusResponse {
     string message = 6;
 }
 
-// Notification messages for other services
-message UserCreatedNotification {
-    string user_id = 1;
-    string name = 2;
-    string email = 3;
-    string role = 4;
-    string timestamp = 5;
-}
-
-message UserUpdatedNotification {
-    string user_id = 1;
-    string name = 2;
-    string email = 3;
-    string timestamp = 4;
-}
-
-message UserDeletedNotification {
-    string user_id = 1;
-    string timestamp = 2;
-}
-
+// Main Gateway service
 service GatewayService {
-    rpc HealthCheck (GatewayHealthCheckRequest) returns (GatewayHealthCheckResponse);
+    rpc HealthCheck (HealthCheckRequest) returns (HealthCheckResponse);
     rpc GetStatus (GatewayStatusRequest) returns (GatewayStatusResponse);
     
-    // User notifications
-    rpc NotifyUserCreated (UserCreatedNotification) returns (GatewayHealthCheckResponse);
-    rpc NotifyUserUpdated (UserUpdatedNotification) returns (GatewayHealthCheckResponse);
-    rpc NotifyUserDeleted (UserDeletedNotification) returns (GatewayHealthCheckResponse);
+    // User service operations
+    rpc CreateUser (UserRequest) returns (UserResponse);
+    rpc GetUser (GetUserRequest) returns (GetUserResponse);
+    
+    // Roster service operations
+    rpc CreateRoster (RosterRequest) returns (RosterResponse);
+    rpc GetRoster (GetRosterRequest) returns (GetRosterResponse);
+    
+    // Scoring service operations
+    rpc CreateScore (ScoringRequest) returns (ScoringResponse);
+    rpc GetScore (GetScoreRequest) returns (GetScoreResponse);
+    
+    // Results service operations
+    rpc CreateResults (ResultsRequest) returns (ResultsResponse);
+    rpc GetResults (GetResultsRequest) returns (GetResultsResponse);
+}
+
+// ============================================
+// User Service Messages (shared)
+// ============================================
+
+message UserRequest {
+    string user_id = 1;
+    string name = 2;
+    string email = 3;
+}
+
+message UserResponse {
+    string user_id = 1;
+    string name = 2;
+    string email = 3;
+    bool success = 4;
+    string message = 5;
+}
+
+message GetUserRequest {
+    string user_id = 1;
+}
+
+message GetUserResponse {
+    string user_id = 1;
+    string name = 2;
+    string email = 3;
+    string created_at = 4;
+    bool success = 5;
+    string message = 6;
+}
+
+// ============================================
+// Roster Service Messages (shared)
+// ============================================
+
+message RosterRequest {
+    string roster_id = 1;
+    string team_name = 2;
+    string gymnast_id = 3;
+}
+
+message RosterResponse {
+    string roster_id = 1;
+    string team_name = 2;
+    bool success = 3;
+    string message = 4;
+}
+
+message GetRosterRequest {
+    string roster_id = 1;
+}
+
+message GetRosterResponse {
+    string roster_id = 1;
+    string team_name = 2;
+    repeated string gymnast_ids = 3;
+    string created_at = 4;
+    bool success = 5;
+    string message = 6;
+}
+
+// ============================================
+// Scoring Service Messages (shared)
+// ============================================
+
+message ScoringRequest {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+}
+
+message ScoringResponse {
+    string score_id = 1;
+    string gymnast_id = 2;
+    double score = 3;
+    bool success = 4;
+    string message = 5;
+}
+
+message GetScoreRequest {
+    string score_id = 1;
+}
+
+message GetScoreResponse {
+    string score_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double score = 4;
+    string judge_id = 5;
+    string created_at = 6;
+    bool success = 7;
+    string message = 8;
+}
+
+// ============================================
+// Results Service Messages (shared)
+// ============================================
+
+message ResultsRequest {
+    string result_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double final_score = 4;
+    string competition_id = 5;
+}
+
+message ResultsResponse {
+    string result_id = 1;
+    string gymnast_id = 2;
+    double final_score = 3;
+    int32 rank = 4;
+    bool success = 5;
+    string message = 6;
+}
+
+message GetResultsRequest {
+    string result_id = 1;
+}
+
+message GetResultsResponse {
+    string result_id = 1;
+    string gymnast_id = 2;
+    string apparatus = 3;
+    double final_score = 4;
+    int32 rank = 5;
+    string competition_id = 6;
+    string created_at = 7;
+    bool success = 8;
+    string message = 9;
 }
