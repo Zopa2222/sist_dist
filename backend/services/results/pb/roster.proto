@@ -12,7 +12,7 @@ package roster;
  ENTITIES
  ───────────────────────────── */
 
-message GymnastInfo {
+message Gymnast {
   string gymnast_rut = 1;
   string name        = 2;
   string club        = 3;
@@ -29,7 +29,7 @@ message GetGymnastsByCategoryRequest {
 }
 
 message GetGymnastsByCategoryResponse {
-  repeated GymnastInfo gymnasts = 1;
+  repeated Gymnast gymnasts = 1;
 }
 
 /* ─────────────────────────────
