@@ -32,7 +32,7 @@ enum JudgeRole {
 message Judge {
     string rut   = 1;            // RUT del juez (ej. 12345678-9)
     string name  = 2;            // Nombre completo del juez
-    string role  = 3;            // Rol asignado (DB, DA, A, E, Línea)
+    JudgeRole role = 3;          // Rol asignado (DB, DA, A, E, Línea)
     int32  banca = 4;            // 1 o 2, según la banca asignada
 }
 
@@ -90,7 +90,7 @@ message GetJudgeRoleByRutRequest {
 }
 
 message GetJudgeRoleByRutResponse {
-    string role  = 1;            // Rol asignado (DB, DA, A, E, Línea)
+    JudgeRole role = 1;          // Rol asignado (DB, DA, A, E, Línea)
     int32  banca = 2;            // Banca asignada (1 o 2)
 }
 
@@ -119,7 +119,7 @@ message GetJudgesByChampionshipResponse {
 message CreateJudgeRequest {
     string rut             = 1;  // RUT del juez
     string name            = 2;  // Nombre completo del juez
-    string role            = 3;  // Rol asignado
+    JudgeRole role         = 3;  // Rol asignado
     int32  banca           = 4;  // Banca asignada (1 o 2)
     string championship_id = 5;  // Campeonato al que se asocia
 }
@@ -132,7 +132,7 @@ message CreateJudgeResponse {
 // asignaciones erróneas sin eliminar y recrear.
 message UpdateJudgeRequest {
     string judge_rut       = 1;  // RUT del juez a actualizar
-    string role            = 2;  // Nuevo rol
+    JudgeRole role         = 2;  // Nuevo rol
     int32  banca           = 3;  // Nueva banca
     string championship_id = 4;  // Campeonato del juez
 }
