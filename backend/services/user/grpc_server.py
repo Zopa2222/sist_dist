@@ -1,10 +1,14 @@
 import logging
 import os
 import sys
+import threading
+import time
 from concurrent import futures
 
 import grpc
+from sqlalchemy.exc import SQLAlchemyError
 
+from config import settings
 from database import SessionLocal, init_db
 from repository import UserRepository
 from user_service import UserService
@@ -106,15 +110,51 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
 
 
 def serve():
-    init_db()
-    seed_admin_user()
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     user_pb2_grpc.add_UserServiceServicer_to_server(UserServiceHandler(), server)
-    port = int(os.getenv("GRPC_PORT", "50055"))
+    port = settings.grpc_port
     server.add_insecure_port(f"[::]:{port}")
     server.start()
     log.info("user gRPC server listening on port %s", port)
+    start_database_bootstrap()
     return server
+
+
+def start_database_bootstrap():
+    thread = threading.Thread(
+        target=bootstrap_database,
+        name="user-db-bootstrap",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
+def bootstrap_database():
+    attempt = 1
+    delay = max(settings.db_bootstrap_retry_backoff, 0.1)
+    max_delay = max(settings.db_bootstrap_max_backoff, delay)
+
+    while True:
+        try:
+            init_db()
+            seed_admin_user()
+            log.info("user database bootstrap completed")
+            return
+        except SQLAlchemyError as exc:
+            log.warning(
+                "user database bootstrap failed attempt=%s; retrying in %.1fs: %s",
+                attempt,
+                delay,
+                exc,
+            )
+        except Exception:
+            log.exception("user database bootstrap failed with non-retryable error")
+            return
+
+        time.sleep(delay)
+        attempt += 1
+        delay = min(delay * 2, max_delay)
 
 
 def seed_admin_user():

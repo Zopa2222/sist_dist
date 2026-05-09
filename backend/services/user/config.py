@@ -15,6 +15,13 @@ class Settings:
     db_name = os.getenv("DB_NAME", "user_db")
     db_user = os.getenv("DB_USER", "user")
     db_password = os.getenv("DB_PASSWORD", "pass")
+    db_connect_timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
+    db_read_timeout = int(os.getenv("DB_READ_TIMEOUT", "10"))
+    db_write_timeout = int(os.getenv("DB_WRITE_TIMEOUT", "10"))
+    db_bootstrap_retry_backoff = float(
+        os.getenv("DB_BOOTSTRAP_RETRY_BACKOFF", "1.0")
+    )
+    db_bootstrap_max_backoff = float(os.getenv("DB_BOOTSTRAP_MAX_BACKOFF", "30.0"))
 
     bcrypt_rounds = int(os.getenv("BCRYPT_ROUNDS", "12"))
     admin_rut = os.getenv("ADMIN_RUT", "")
