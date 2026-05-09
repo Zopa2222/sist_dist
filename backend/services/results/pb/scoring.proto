@@ -2,37 +2,130 @@ syntax = "proto3";
 
 package scoring;
 
+option go_package = "scoring-service/pb";
 
-// ============================================
-// Scoring Service — Client stub for results-service
-// Subset of scoring-service contract needed by results-service.
-// ============================================
+// =============================================================================
+// ENTITIES
+// =============================================================================
 
-/* ─────────────────────────────
- ENTITIES
- ───────────────────────────── */
+// GymnastDetail represents a gymnast's basic info for championship initialization.
+message GymnastDetail {
+  string gymnast_rut = 1;
+  string name        = 2;
+  string club        = 3;
+  int32  order       = 4;
+}
 
+// CategoryInput groups gymnasts under a category for initialization.
+message CategoryInput {
+  string                category  = 1;
+  repeated GymnastDetail gymnasts = 2;
+}
+
+// CategoryStatus reports how many gymnasts were inserted per category.
+message CategoryStatus {
+  string category = 1;
+  int32  inserted = 2;
+}
+
+// ScoreSummary is a lightweight score breakdown returned after storing/updating.
+message ScoreSummary {
+  double          db    = 1;
+  double          da    = 2;
+  repeated double a     = 3;
+  repeated double e     = 4;
+  double          desc  = 5;
+  double          total = 6;
+}
+
+// Score is the full gymnast score used in final results.
 message Score {
   string          gymnast_rut = 1;
-  double          db          = 2;
-  double          da          = 3;
-  repeated double a           = 4;
-  repeated double e           = 5;
-  double          descuento   = 6;
-  double          total       = 7;
+  string          name        = 2;
+  string          club        = 3;
+  int32           order       = 4;
+  double          db          = 5;
+  double          da          = 6;
+  repeated double a           = 7;
+  repeated double e           = 8;
+  double          desc        = 9;
+  double          total       = 10;
+  bool            is_public   = 11;
 }
 
+// PublicScore is a subset of Score without A/E judges (for public display).
 message PublicScore {
   string gymnast_rut = 1;
-  double db          = 2;
-  double da          = 3;
-  double descuento   = 4;
-  double total       = 5;
+  string name        = 2;
+  string club        = 3;
+  int32  order       = 4;
+  double db          = 5;
+  double da          = 6;
+  double desc        = 7;
+  double total       = 8;
 }
 
-/* ─────────────────────────────
- GET FINAL RESULTS
- ───────────────────────────── */
+// RankedGymnast represents a gymnast's position in a category ranking.
+message RankedGymnast {
+  int32  position = 1;
+  string name     = 2;
+  string club     = 3;
+  double total    = 4;
+}
+
+// =============================================================================
+// INITIALIZE CHAMPIONSHIP
+// =============================================================================
+
+message InitializeChampionshipRequest {
+  string                championship = 1;
+  string                date         = 2;
+  repeated CategoryInput categories   = 3;
+}
+
+message InitializeChampionshipResponse {
+  string                  championship = 1;
+  repeated CategoryStatus categories   = 2;
+}
+
+// =============================================================================
+// STORE SCORE
+// =============================================================================
+
+message StoreScoreRequest {
+  string championship = 1;
+  string category     = 2;
+  string gymnast_rut  = 3;
+  string role         = 4;   // "db", "da", "a", "e", "desc"
+  double puntaje      = 5;
+}
+
+message StoreScoreResponse {
+  bool         ok            = 1;
+  ScoreSummary score_summary = 2;
+}
+
+// =============================================================================
+// UPDATE SCORE
+// =============================================================================
+
+message UpdateScoreRequest {
+  string championship = 1;
+  string category     = 2;
+  string gymnast_rut  = 3;
+  string role         = 4;   // "db", "da", "a", "e", "desc"
+  int32  index        = 5;   // index for repeated fields (A or E)
+  double puntaje      = 6;
+}
+
+message UpdateScoreResponse {
+  bool         ok            = 1;
+  ScoreSummary score_summary = 2;
+}
+
+// =============================================================================
+// GET FINAL RESULTS
+// =============================================================================
 
 message GetFinalResultsRequest {
   string championship = 1;
@@ -40,19 +133,68 @@ message GetFinalResultsRequest {
 }
 
 message GetFinalResultsResponse {
-  string         championship = 1;
-  string         category     = 2;
-  repeated Score scores       = 3;
+  repeated Score gymnasts = 1;
 }
 
-/* ─────────────────────────────
- PUBLIC / PRIVATE
- ───────────────────────────── */
+// =============================================================================
+// GYMNAST DISPLAY (live on-screen score)
+// =============================================================================
+
+message GetGymnastDisplayRequest {
+  string championship = 1;
+  string category     = 2;
+}
+
+message GetGymnastDisplayResponse {
+  string          gymnast_rut = 1;
+  string          name        = 2;
+  string          club        = 3;
+  double          db          = 4;
+  double          da          = 5;
+  repeated double a           = 6;
+  repeated double e           = 7;
+  double          desc        = 8;
+  double          total       = 9;
+}
+
+message SetGymnastDisplayRequest {
+  string championship = 1;
+  string category     = 2;
+  string gymnast_rut  = 3;
+}
+
+message SetGymnastDisplayResponse {
+  bool ok = 1;
+}
+
+// =============================================================================
+// ACTIVE GYMNAST (per bench)
+// =============================================================================
+
+message GetActiveGymnastRequest {
+  int32 banca = 1;
+}
+
+message GetActiveGymnastResponse {
+  string gymnast_rut = 1;
+  string name        = 2;
+  string club        = 3;
+  string category    = 4;
+}
+
+// =============================================================================
+// PUBLIC / PRIVATE GYMNAST VISIBILITY
+// =============================================================================
 
 message SetPublicGymnastRequest {
   string championship = 1;
   string category     = 2;
   string gymnast_rut  = 3;
+}
+
+message SetPublicGymnastResponse {
+  bool   ok         = 1;
+  string updated_at = 2;
 }
 
 message SetPrivateGymnastRequest {
@@ -61,10 +203,9 @@ message SetPrivateGymnastRequest {
   string gymnast_rut  = 3;
 }
 
-message SetGymnastVisibilityResponse {
-  string gymnast_rut = 1;
-  string updated_at  = 2;
-  bool   is_public   = 3;
+message SetPrivateGymnastResponse {
+  bool   ok         = 1;
+  string updated_at = 2;
 }
 
 message SetPublicAllGymnastsRequest {
@@ -72,12 +213,13 @@ message SetPublicAllGymnastsRequest {
 }
 
 message SetPublicAllGymnastsResponse {
-  bool ok = 1;
+  bool  ok       = 1;
+  int32 affected = 2;
 }
 
-/* ─────────────────────────────
- PUBLIC RESULTS
- ───────────────────────────── */
+// =============================================================================
+// PUBLIC RESULTS (without A/E judge scores)
+// =============================================================================
 
 message GetPublicResultsRequest {
   string championship = 1;
@@ -85,29 +227,37 @@ message GetPublicResultsRequest {
 }
 
 message GetPublicResultsResponse {
-  string               championship = 1;
-  string               category     = 2;
-  repeated PublicScore scores       = 3;
+  repeated PublicScore gymnasts = 1;
 }
 
-/* ─────────────────────────────
- SERVICE
- ───────────────────────────── */
+// =============================================================================
+// CATEGORY RANKING
+// =============================================================================
+
+message GetCategoryRankingRequest {
+  string championship = 1;
+  string category     = 2;
+}
+
+message GetCategoryRankingResponse {
+  repeated RankedGymnast ranking = 1;
+}
+
+// =============================================================================
+// SERVICE DEFINITION
+// =============================================================================
 
 service ScoringService {
-
-  rpc GetFinalResults (GetFinalResultsRequest)
-  returns (GetFinalResultsResponse);
-
-  rpc SetPublicGymnast (SetPublicGymnastRequest)
-  returns (SetGymnastVisibilityResponse);
-
-  rpc SetPrivateGymnast (SetPrivateGymnastRequest)
-  returns (SetGymnastVisibilityResponse);
-
-  rpc SetPublicAllGymnasts (SetPublicAllGymnastsRequest)
-  returns (SetPublicAllGymnastsResponse);
-
-  rpc GetPublicResults (GetPublicResultsRequest)
-  returns (GetPublicResultsResponse);
+  rpc InitializeChampionship(InitializeChampionshipRequest) returns (InitializeChampionshipResponse);
+  rpc StoreScore(StoreScoreRequest) returns (StoreScoreResponse);
+  rpc UpdateScore(UpdateScoreRequest) returns (UpdateScoreResponse);
+  rpc GetFinalResults(GetFinalResultsRequest) returns (GetFinalResultsResponse);
+  rpc GetGymnastDisplay(GetGymnastDisplayRequest) returns (GetGymnastDisplayResponse);
+  rpc SetGymnastDisplay(SetGymnastDisplayRequest) returns (SetGymnastDisplayResponse);
+  rpc GetActiveGymnast(GetActiveGymnastRequest) returns (GetActiveGymnastResponse);
+  rpc SetPublicGymnast(SetPublicGymnastRequest) returns (SetPublicGymnastResponse);
+  rpc SetPrivateGymnast(SetPrivateGymnastRequest) returns (SetPrivateGymnastResponse);
+  rpc SetPublicAllGymnasts(SetPublicAllGymnastsRequest) returns (SetPublicAllGymnastsResponse);
+  rpc GetPublicResults(GetPublicResultsRequest) returns (GetPublicResultsResponse);
+  rpc GetCategoryRanking(GetCategoryRankingRequest) returns (GetCategoryRankingResponse);
 }
