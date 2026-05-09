@@ -26,7 +26,7 @@ async def get_judge_role(
             timeout=5,
         )
         channel.close()
-        return {"role": resp.role, "banca": resp.banca}
+        return {"role": resp.rol, "banca": resp.banca}
     except grpc.RpcError as e:
         log.error("get_judge_role failed: %s", e)
         raise HTTPException(status_code=503, detail=f"Roster service error: {e}")
@@ -51,7 +51,7 @@ async def list_judges(championship_id: str = Query(...)):
         channel.close()
         return {
             "judges": [
-                {"rut": j.rut, "name": j.name, "rol": j.role, "banca": j.banca} for j in resp.judges
+                {"rut": j.rut, "rol": j.rol, "banca": j.banca} for j in resp.judges
             ]
         }
     except grpc.RpcError as e:
@@ -80,7 +80,7 @@ async def get_judge_dashboard(
         )
         channel.close()
 
-        role = role_resp.role
+        role = role_resp.rol
         banca = role_resp.banca
 
         active = None
@@ -115,7 +115,7 @@ async def get_judge_dashboard(
 
                     for g in gym_resp.gymnasts:
                         if g.gymnast_rut == gymnast_rut:
-                            name = g.name
+                            name = g.gymnast_name
                             club = g.club
                             break
                     break

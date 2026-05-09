@@ -26,9 +26,9 @@ if _version_not_supported:
 
 
 class ScoringServiceStub(object):
-    """─────────────────────────────
-    SERVICE
-    ───────────────────────────── 
+    """=============================================================================
+    SERVICE DEFINITION
+    =============================================================================
 
     """
 
@@ -38,20 +38,50 @@ class ScoringServiceStub(object):
         Args:
             channel: A grpc.Channel.
         """
+        self.InitializeChampionship = channel.unary_unary(
+                '/scoring.ScoringService/InitializeChampionship',
+                request_serializer=pb_dot_scoring__pb2.InitializeChampionshipRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.InitializeChampionshipResponse.FromString,
+                _registered_method=True)
+        self.StoreScore = channel.unary_unary(
+                '/scoring.ScoringService/StoreScore',
+                request_serializer=pb_dot_scoring__pb2.StoreScoreRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.StoreScoreResponse.FromString,
+                _registered_method=True)
+        self.UpdateScore = channel.unary_unary(
+                '/scoring.ScoringService/UpdateScore',
+                request_serializer=pb_dot_scoring__pb2.UpdateScoreRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.UpdateScoreResponse.FromString,
+                _registered_method=True)
         self.GetFinalResults = channel.unary_unary(
                 '/scoring.ScoringService/GetFinalResults',
                 request_serializer=pb_dot_scoring__pb2.GetFinalResultsRequest.SerializeToString,
                 response_deserializer=pb_dot_scoring__pb2.GetFinalResultsResponse.FromString,
                 _registered_method=True)
+        self.GetGymnastDisplay = channel.unary_unary(
+                '/scoring.ScoringService/GetGymnastDisplay',
+                request_serializer=pb_dot_scoring__pb2.GetGymnastDisplayRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.GetGymnastDisplayResponse.FromString,
+                _registered_method=True)
+        self.SetGymnastDisplay = channel.unary_unary(
+                '/scoring.ScoringService/SetGymnastDisplay',
+                request_serializer=pb_dot_scoring__pb2.SetGymnastDisplayRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.SetGymnastDisplayResponse.FromString,
+                _registered_method=True)
+        self.GetActiveGymnast = channel.unary_unary(
+                '/scoring.ScoringService/GetActiveGymnast',
+                request_serializer=pb_dot_scoring__pb2.GetActiveGymnastRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.GetActiveGymnastResponse.FromString,
+                _registered_method=True)
         self.SetPublicGymnast = channel.unary_unary(
                 '/scoring.ScoringService/SetPublicGymnast',
                 request_serializer=pb_dot_scoring__pb2.SetPublicGymnastRequest.SerializeToString,
-                response_deserializer=pb_dot_scoring__pb2.SetGymnastVisibilityResponse.FromString,
+                response_deserializer=pb_dot_scoring__pb2.SetPublicGymnastResponse.FromString,
                 _registered_method=True)
         self.SetPrivateGymnast = channel.unary_unary(
                 '/scoring.ScoringService/SetPrivateGymnast',
                 request_serializer=pb_dot_scoring__pb2.SetPrivateGymnastRequest.SerializeToString,
-                response_deserializer=pb_dot_scoring__pb2.SetGymnastVisibilityResponse.FromString,
+                response_deserializer=pb_dot_scoring__pb2.SetPrivateGymnastResponse.FromString,
                 _registered_method=True)
         self.SetPublicAllGymnasts = channel.unary_unary(
                 '/scoring.ScoringService/SetPublicAllGymnasts',
@@ -63,16 +93,57 @@ class ScoringServiceStub(object):
                 request_serializer=pb_dot_scoring__pb2.GetPublicResultsRequest.SerializeToString,
                 response_deserializer=pb_dot_scoring__pb2.GetPublicResultsResponse.FromString,
                 _registered_method=True)
+        self.GetCategoryRanking = channel.unary_unary(
+                '/scoring.ScoringService/GetCategoryRanking',
+                request_serializer=pb_dot_scoring__pb2.GetCategoryRankingRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.GetCategoryRankingResponse.FromString,
+                _registered_method=True)
 
 
 class ScoringServiceServicer(object):
-    """─────────────────────────────
-    SERVICE
-    ───────────────────────────── 
+    """=============================================================================
+    SERVICE DEFINITION
+    =============================================================================
 
     """
 
+    def InitializeChampionship(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def StoreScore(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def UpdateScore(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def GetFinalResults(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetGymnastDisplay(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SetGymnastDisplay(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetActiveGymnast(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -102,23 +173,59 @@ class ScoringServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetCategoryRanking(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_ScoringServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
+            'InitializeChampionship': grpc.unary_unary_rpc_method_handler(
+                    servicer.InitializeChampionship,
+                    request_deserializer=pb_dot_scoring__pb2.InitializeChampionshipRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.InitializeChampionshipResponse.SerializeToString,
+            ),
+            'StoreScore': grpc.unary_unary_rpc_method_handler(
+                    servicer.StoreScore,
+                    request_deserializer=pb_dot_scoring__pb2.StoreScoreRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.StoreScoreResponse.SerializeToString,
+            ),
+            'UpdateScore': grpc.unary_unary_rpc_method_handler(
+                    servicer.UpdateScore,
+                    request_deserializer=pb_dot_scoring__pb2.UpdateScoreRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.UpdateScoreResponse.SerializeToString,
+            ),
             'GetFinalResults': grpc.unary_unary_rpc_method_handler(
                     servicer.GetFinalResults,
                     request_deserializer=pb_dot_scoring__pb2.GetFinalResultsRequest.FromString,
                     response_serializer=pb_dot_scoring__pb2.GetFinalResultsResponse.SerializeToString,
             ),
+            'GetGymnastDisplay': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetGymnastDisplay,
+                    request_deserializer=pb_dot_scoring__pb2.GetGymnastDisplayRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.GetGymnastDisplayResponse.SerializeToString,
+            ),
+            'SetGymnastDisplay': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetGymnastDisplay,
+                    request_deserializer=pb_dot_scoring__pb2.SetGymnastDisplayRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.SetGymnastDisplayResponse.SerializeToString,
+            ),
+            'GetActiveGymnast': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetActiveGymnast,
+                    request_deserializer=pb_dot_scoring__pb2.GetActiveGymnastRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.GetActiveGymnastResponse.SerializeToString,
+            ),
             'SetPublicGymnast': grpc.unary_unary_rpc_method_handler(
                     servicer.SetPublicGymnast,
                     request_deserializer=pb_dot_scoring__pb2.SetPublicGymnastRequest.FromString,
-                    response_serializer=pb_dot_scoring__pb2.SetGymnastVisibilityResponse.SerializeToString,
+                    response_serializer=pb_dot_scoring__pb2.SetPublicGymnastResponse.SerializeToString,
             ),
             'SetPrivateGymnast': grpc.unary_unary_rpc_method_handler(
                     servicer.SetPrivateGymnast,
                     request_deserializer=pb_dot_scoring__pb2.SetPrivateGymnastRequest.FromString,
-                    response_serializer=pb_dot_scoring__pb2.SetGymnastVisibilityResponse.SerializeToString,
+                    response_serializer=pb_dot_scoring__pb2.SetPrivateGymnastResponse.SerializeToString,
             ),
             'SetPublicAllGymnasts': grpc.unary_unary_rpc_method_handler(
                     servicer.SetPublicAllGymnasts,
@@ -130,6 +237,11 @@ def add_ScoringServiceServicer_to_server(servicer, server):
                     request_deserializer=pb_dot_scoring__pb2.GetPublicResultsRequest.FromString,
                     response_serializer=pb_dot_scoring__pb2.GetPublicResultsResponse.SerializeToString,
             ),
+            'GetCategoryRanking': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetCategoryRanking,
+                    request_deserializer=pb_dot_scoring__pb2.GetCategoryRankingRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.GetCategoryRankingResponse.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'scoring.ScoringService', rpc_method_handlers)
@@ -139,11 +251,92 @@ def add_ScoringServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class ScoringService(object):
-    """─────────────────────────────
-    SERVICE
-    ───────────────────────────── 
+    """=============================================================================
+    SERVICE DEFINITION
+    =============================================================================
 
     """
+
+    @staticmethod
+    def InitializeChampionship(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/InitializeChampionship',
+            pb_dot_scoring__pb2.InitializeChampionshipRequest.SerializeToString,
+            pb_dot_scoring__pb2.InitializeChampionshipResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def StoreScore(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/StoreScore',
+            pb_dot_scoring__pb2.StoreScoreRequest.SerializeToString,
+            pb_dot_scoring__pb2.StoreScoreResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def UpdateScore(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/UpdateScore',
+            pb_dot_scoring__pb2.UpdateScoreRequest.SerializeToString,
+            pb_dot_scoring__pb2.UpdateScoreResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
 
     @staticmethod
     def GetFinalResults(request,
@@ -173,6 +366,87 @@ class ScoringService(object):
             _registered_method=True)
 
     @staticmethod
+    def GetGymnastDisplay(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/GetGymnastDisplay',
+            pb_dot_scoring__pb2.GetGymnastDisplayRequest.SerializeToString,
+            pb_dot_scoring__pb2.GetGymnastDisplayResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetGymnastDisplay(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/SetGymnastDisplay',
+            pb_dot_scoring__pb2.SetGymnastDisplayRequest.SerializeToString,
+            pb_dot_scoring__pb2.SetGymnastDisplayResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetActiveGymnast(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/GetActiveGymnast',
+            pb_dot_scoring__pb2.GetActiveGymnastRequest.SerializeToString,
+            pb_dot_scoring__pb2.GetActiveGymnastResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
     def SetPublicGymnast(request,
             target,
             options=(),
@@ -188,7 +462,7 @@ class ScoringService(object):
             target,
             '/scoring.ScoringService/SetPublicGymnast',
             pb_dot_scoring__pb2.SetPublicGymnastRequest.SerializeToString,
-            pb_dot_scoring__pb2.SetGymnastVisibilityResponse.FromString,
+            pb_dot_scoring__pb2.SetPublicGymnastResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -215,7 +489,7 @@ class ScoringService(object):
             target,
             '/scoring.ScoringService/SetPrivateGymnast',
             pb_dot_scoring__pb2.SetPrivateGymnastRequest.SerializeToString,
-            pb_dot_scoring__pb2.SetGymnastVisibilityResponse.FromString,
+            pb_dot_scoring__pb2.SetPrivateGymnastResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -270,6 +544,33 @@ class ScoringService(object):
             '/scoring.ScoringService/GetPublicResults',
             pb_dot_scoring__pb2.GetPublicResultsRequest.SerializeToString,
             pb_dot_scoring__pb2.GetPublicResultsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetCategoryRanking(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/GetCategoryRanking',
+            pb_dot_scoring__pb2.GetCategoryRankingRequest.SerializeToString,
+            pb_dot_scoring__pb2.GetCategoryRankingResponse.FromString,
             options,
             channel_credentials,
             insecure,

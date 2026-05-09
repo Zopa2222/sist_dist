@@ -31,16 +31,15 @@ enum JudgeRole {
 // Refleja la colección "jueces" de rosterDB (§6.2).
 message Judge {
     string rut   = 1;            // RUT del juez (ej. 12345678-9)
-    string name  = 2;            // Nombre completo del juez
-    string role  = 3;            // Rol asignado (DB, DA, A, E, Línea)
-    int32  banca = 4;            // 1 o 2, según la banca asignada
+    string rol   = 2;            // Rol asignado (DB, DA, A, E, Línea)
+    int32  banca = 3;            // 1 o 2, según la banca asignada
 }
 
 // Gimnasta inscrita en una categoría dentro de un campeonato.
 // Refleja las colecciones <categoría> de rosterDB (§6.2).
 message Gymnast {
-    string gymnast_rut = 1;      // RUT de la gimnasta
-    string name        = 2;      // Nombre de la gimnasta
+    string gymnast_rut  = 1;     // RUT de la gimnasta
+    string gymnast_name = 2;     // Nombre de la gimnasta
     string club        = 3;      // Club al que pertenece
     int32  order       = 4;      // Posición en el orden de paso
 }
@@ -90,7 +89,7 @@ message GetJudgeRoleByRutRequest {
 }
 
 message GetJudgeRoleByRutResponse {
-    string role  = 1;            // Rol asignado (DB, DA, A, E, Línea)
+    string rol   = 1;            // Rol asignado (DB, DA, A, E, Línea)
     int32  banca = 2;            // Banca asignada (1 o 2)
 }
 
@@ -118,10 +117,9 @@ message GetJudgesByChampionshipResponse {
 // Crea un juez y lo asigna a un campeonato con banca y rol.
 message CreateJudgeRequest {
     string rut             = 1;  // RUT del juez
-    string name            = 2;  // Nombre completo del juez
-    string role            = 3;  // Rol asignado
-    int32  banca           = 4;  // Banca asignada (1 o 2)
-    string championship_id = 5;  // Campeonato al que se asocia
+    string rol             = 2;  // Rol asignado
+    int32  banca           = 3;  // Banca asignada (1 o 2)
+    string championship_id = 4;  // Campeonato al que se asocia
 }
 
 message CreateJudgeResponse {
@@ -132,7 +130,7 @@ message CreateJudgeResponse {
 // asignaciones erróneas sin eliminar y recrear.
 message UpdateJudgeRequest {
     string judge_rut       = 1;  // RUT del juez a actualizar
-    string role            = 2;  // Nuevo rol
+    string rol             = 2;  // Nuevo rol
     int32  banca           = 3;  // Nueva banca
     string championship_id = 4;  // Campeonato del juez
 }
@@ -167,7 +165,7 @@ message GetGymnastsByCategoryResponse {
 // su posición en el orden de paso.
 message CreateGymnastRequest {
     string gymnast_rut     = 1;  // RUT de la gimnasta
-    string name            = 2;  // Nombre de la gimnasta
+    string gymnast_name    = 2;  // Nombre de la gimnasta
     string club            = 3;  // Club al que pertenece
     string category        = 4;  // Categoría asignada
     int32  order           = 5;  // Posición en el orden de paso
@@ -182,7 +180,7 @@ message CreateGymnastResponse {
 // su posición en el orden de paso.
 message UpdateGymnastRequest {
     string gymnast_rut     = 1;  // RUT de la gimnasta
-    string name            = 2;  // Nombre actualizado
+    string gymnast_name    = 2;  // Nombre actualizado
     string club            = 3;  // Club actualizado
     string category        = 4;  // Categoría actualizada
     int32  order           = 5;  // Posición actualizada

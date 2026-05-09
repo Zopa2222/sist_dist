@@ -87,9 +87,8 @@ func (JudgeRole) EnumDescriptor() ([]byte, []int) {
 type Judge struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Rut           string                 `protobuf:"bytes,1,opt,name=rut,proto3" json:"rut,omitempty"`      // RUT del juez (ej. 12345678-9)
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`    // Nombre completo del juez
-	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`    // Rol asignado (DB, DA, A, E, Línea)
-	Banca         int32                  `protobuf:"varint,4,opt,name=banca,proto3" json:"banca,omitempty"` // 1 o 2, según la banca asignada
+	Rol           string                 `protobuf:"bytes,2,opt,name=rol,proto3" json:"rol,omitempty"`      // Rol asignado (DB, DA, A, E, Línea)
+	Banca         int32                  `protobuf:"varint,3,opt,name=banca,proto3" json:"banca,omitempty"` // 1 o 2, según la banca asignada
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -131,16 +130,9 @@ func (x *Judge) GetRut() string {
 	return ""
 }
 
-func (x *Judge) GetName() string {
+func (x *Judge) GetRol() string {
 	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *Judge) GetRole() string {
-	if x != nil {
-		return x.Role
+		return x.Rol
 	}
 	return ""
 }
@@ -156,10 +148,10 @@ func (x *Judge) GetBanca() int32 {
 // Refleja las colecciones <categoría> de rosterDB (§6.2).
 type Gymnast struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	GymnastRut    string                 `protobuf:"bytes,1,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"` // RUT de la gimnasta
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                               // Nombre de la gimnasta
-	Club          string                 `protobuf:"bytes,3,opt,name=club,proto3" json:"club,omitempty"`                               // Club al que pertenece
-	Order         int32                  `protobuf:"varint,4,opt,name=order,proto3" json:"order,omitempty"`                            // Posición en el orden de paso
+	GymnastRut    string                 `protobuf:"bytes,1,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`    // RUT de la gimnasta
+	GymnastName   string                 `protobuf:"bytes,2,opt,name=gymnast_name,json=gymnastName,proto3" json:"gymnast_name,omitempty"` // Nombre de la gimnasta
+	Club          string                 `protobuf:"bytes,3,opt,name=club,proto3" json:"club,omitempty"`                                  // Club al que pertenece
+	Order         int32                  `protobuf:"varint,4,opt,name=order,proto3" json:"order,omitempty"`                               // Posición en el orden de paso
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -201,9 +193,9 @@ func (x *Gymnast) GetGymnastRut() string {
 	return ""
 }
 
-func (x *Gymnast) GetName() string {
+func (x *Gymnast) GetGymnastName() string {
 	if x != nil {
-		return x.Name
+		return x.GymnastName
 	}
 	return ""
 }
@@ -564,7 +556,7 @@ func (x *GetJudgeRoleByRutRequest) GetChampionshipId() string {
 
 type GetJudgeRoleByRutResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Role          string                 `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"`    // Rol asignado (DB, DA, A, E, Línea)
+	Rol           string                 `protobuf:"bytes,1,opt,name=rol,proto3" json:"rol,omitempty"`      // Rol asignado (DB, DA, A, E, Línea)
 	Banca         int32                  `protobuf:"varint,2,opt,name=banca,proto3" json:"banca,omitempty"` // Banca asignada (1 o 2)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -600,9 +592,9 @@ func (*GetJudgeRoleByRutResponse) Descriptor() ([]byte, []int) {
 	return file_pb_roster_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *GetJudgeRoleByRutResponse) GetRole() string {
+func (x *GetJudgeRoleByRutResponse) GetRol() string {
 	if x != nil {
-		return x.Role
+		return x.Rol
 	}
 	return ""
 }
@@ -806,10 +798,9 @@ func (x *GetJudgesByChampionshipResponse) GetJudges() []*Judge {
 type CreateJudgeRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Rut            string                 `protobuf:"bytes,1,opt,name=rut,proto3" json:"rut,omitempty"`                                             // RUT del juez
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                                           // Nombre completo del juez
-	Role           string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`                                           // Rol asignado
-	Banca          int32                  `protobuf:"varint,4,opt,name=banca,proto3" json:"banca,omitempty"`                                        // Banca asignada (1 o 2)
-	ChampionshipId string                 `protobuf:"bytes,5,opt,name=championship_id,json=championshipId,proto3" json:"championship_id,omitempty"` // Campeonato al que se asocia
+	Rol            string                 `protobuf:"bytes,2,opt,name=rol,proto3" json:"rol,omitempty"`                                             // Rol asignado
+	Banca          int32                  `protobuf:"varint,3,opt,name=banca,proto3" json:"banca,omitempty"`                                        // Banca asignada (1 o 2)
+	ChampionshipId string                 `protobuf:"bytes,4,opt,name=championship_id,json=championshipId,proto3" json:"championship_id,omitempty"` // Campeonato al que se asocia
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -851,16 +842,9 @@ func (x *CreateJudgeRequest) GetRut() string {
 	return ""
 }
 
-func (x *CreateJudgeRequest) GetName() string {
+func (x *CreateJudgeRequest) GetRol() string {
 	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *CreateJudgeRequest) GetRole() string {
-	if x != nil {
-		return x.Role
+		return x.Rol
 	}
 	return ""
 }
@@ -928,7 +912,7 @@ func (x *CreateJudgeResponse) GetJudgeRut() string {
 type UpdateJudgeRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	JudgeRut       string                 `protobuf:"bytes,1,opt,name=judge_rut,json=judgeRut,proto3" json:"judge_rut,omitempty"`                   // RUT del juez a actualizar
-	Role           string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`                                           // Nuevo rol
+	Rol            string                 `protobuf:"bytes,2,opt,name=rol,proto3" json:"rol,omitempty"`                                             // Nuevo rol
 	Banca          int32                  `protobuf:"varint,3,opt,name=banca,proto3" json:"banca,omitempty"`                                        // Nueva banca
 	ChampionshipId string                 `protobuf:"bytes,4,opt,name=championship_id,json=championshipId,proto3" json:"championship_id,omitempty"` // Campeonato del juez
 	unknownFields  protoimpl.UnknownFields
@@ -972,9 +956,9 @@ func (x *UpdateJudgeRequest) GetJudgeRut() string {
 	return ""
 }
 
-func (x *UpdateJudgeRequest) GetRole() string {
+func (x *UpdateJudgeRequest) GetRol() string {
 	if x != nil {
-		return x.Role
+		return x.Rol
 	}
 	return ""
 }
@@ -1236,7 +1220,7 @@ func (x *GetGymnastsByCategoryResponse) GetGymnasts() []*Gymnast {
 type CreateGymnastRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	GymnastRut     string                 `protobuf:"bytes,1,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`             // RUT de la gimnasta
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                                           // Nombre de la gimnasta
+	GymnastName    string                 `protobuf:"bytes,2,opt,name=gymnast_name,json=gymnastName,proto3" json:"gymnast_name,omitempty"`          // Nombre de la gimnasta
 	Club           string                 `protobuf:"bytes,3,opt,name=club,proto3" json:"club,omitempty"`                                           // Club al que pertenece
 	Category       string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`                                   // Categoría asignada
 	Order          int32                  `protobuf:"varint,5,opt,name=order,proto3" json:"order,omitempty"`                                        // Posición en el orden de paso
@@ -1282,9 +1266,9 @@ func (x *CreateGymnastRequest) GetGymnastRut() string {
 	return ""
 }
 
-func (x *CreateGymnastRequest) GetName() string {
+func (x *CreateGymnastRequest) GetGymnastName() string {
 	if x != nil {
-		return x.Name
+		return x.GymnastName
 	}
 	return ""
 }
@@ -1366,7 +1350,7 @@ func (x *CreateGymnastResponse) GetGymnastRut() string {
 type UpdateGymnastRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	GymnastRut     string                 `protobuf:"bytes,1,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`             // RUT de la gimnasta
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                                           // Nombre actualizado
+	GymnastName    string                 `protobuf:"bytes,2,opt,name=gymnast_name,json=gymnastName,proto3" json:"gymnast_name,omitempty"`          // Nombre actualizado
 	Club           string                 `protobuf:"bytes,3,opt,name=club,proto3" json:"club,omitempty"`                                           // Club actualizado
 	Category       string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`                                   // Categoría actualizada
 	Order          int32                  `protobuf:"varint,5,opt,name=order,proto3" json:"order,omitempty"`                                        // Posición actualizada
@@ -1412,9 +1396,9 @@ func (x *UpdateGymnastRequest) GetGymnastRut() string {
 	return ""
 }
 
-func (x *UpdateGymnastRequest) GetName() string {
+func (x *UpdateGymnastRequest) GetGymnastName() string {
 	if x != nil {
-		return x.Name
+		return x.GymnastName
 	}
 	return ""
 }
@@ -1592,16 +1576,15 @@ var File_pb_roster_proto protoreflect.FileDescriptor
 
 const file_pb_roster_proto_rawDesc = "" +
 	"\n" +
-	"\x0fpb/roster.proto\x12\x06roster\"W\n" +
+	"\x0fpb/roster.proto\x12\x06roster\"A\n" +
 	"\x05Judge\x12\x10\n" +
-	"\x03rut\x18\x01 \x01(\tR\x03rut\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
-	"\x04role\x18\x03 \x01(\tR\x04role\x12\x14\n" +
-	"\x05banca\x18\x04 \x01(\x05R\x05banca\"h\n" +
+	"\x03rut\x18\x01 \x01(\tR\x03rut\x12\x10\n" +
+	"\x03rol\x18\x02 \x01(\tR\x03rol\x12\x14\n" +
+	"\x05banca\x18\x03 \x01(\x05R\x05banca\"w\n" +
 	"\aGymnast\x12\x1f\n" +
 	"\vgymnast_rut\x18\x01 \x01(\tR\n" +
-	"gymnastRut\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"gymnastRut\x12!\n" +
+	"\fgymnast_name\x18\x02 \x01(\tR\vgymnastName\x12\x12\n" +
 	"\x04club\x18\x03 \x01(\tR\x04club\x12\x14\n" +
 	"\x05order\x18\x04 \x01(\x05R\x05order\"/\n" +
 	"\x19CreateChampionshipRequest\x12\x12\n" +
@@ -1624,9 +1607,9 @@ const file_pb_roster_proto_rawDesc = "" +
 	"categories\"`\n" +
 	"\x18GetJudgeRoleByRutRequest\x12\x1b\n" +
 	"\tjudge_rut\x18\x01 \x01(\tR\bjudgeRut\x12'\n" +
-	"\x0fchampionship_id\x18\x02 \x01(\tR\x0echampionshipId\"E\n" +
-	"\x19GetJudgeRoleByRutResponse\x12\x12\n" +
-	"\x04role\x18\x01 \x01(\tR\x04role\x12\x14\n" +
+	"\x0fchampionship_id\x18\x02 \x01(\tR\x0echampionshipId\"C\n" +
+	"\x19GetJudgeRoleByRutResponse\x12\x10\n" +
+	"\x03rol\x18\x01 \x01(\tR\x03rol\x12\x14\n" +
 	"\x05banca\x18\x02 \x01(\x05R\x05banca\"\\\n" +
 	"\x14GetJudgeBancaRequest\x12\x1b\n" +
 	"\tjudge_rut\x18\x01 \x01(\tR\bjudgeRut\x12'\n" +
@@ -1636,18 +1619,17 @@ const file_pb_roster_proto_rawDesc = "" +
 	"\x1eGetJudgesByChampionshipRequest\x12'\n" +
 	"\x0fchampionship_id\x18\x01 \x01(\tR\x0echampionshipId\"H\n" +
 	"\x1fGetJudgesByChampionshipResponse\x12%\n" +
-	"\x06judges\x18\x01 \x03(\v2\r.roster.JudgeR\x06judges\"\x8d\x01\n" +
+	"\x06judges\x18\x01 \x03(\v2\r.roster.JudgeR\x06judges\"w\n" +
 	"\x12CreateJudgeRequest\x12\x10\n" +
-	"\x03rut\x18\x01 \x01(\tR\x03rut\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
-	"\x04role\x18\x03 \x01(\tR\x04role\x12\x14\n" +
-	"\x05banca\x18\x04 \x01(\x05R\x05banca\x12'\n" +
-	"\x0fchampionship_id\x18\x05 \x01(\tR\x0echampionshipId\"2\n" +
+	"\x03rut\x18\x01 \x01(\tR\x03rut\x12\x10\n" +
+	"\x03rol\x18\x02 \x01(\tR\x03rol\x12\x14\n" +
+	"\x05banca\x18\x03 \x01(\x05R\x05banca\x12'\n" +
+	"\x0fchampionship_id\x18\x04 \x01(\tR\x0echampionshipId\"2\n" +
 	"\x13CreateJudgeResponse\x12\x1b\n" +
-	"\tjudge_rut\x18\x01 \x01(\tR\bjudgeRut\"\x84\x01\n" +
+	"\tjudge_rut\x18\x01 \x01(\tR\bjudgeRut\"\x82\x01\n" +
 	"\x12UpdateJudgeRequest\x12\x1b\n" +
-	"\tjudge_rut\x18\x01 \x01(\tR\bjudgeRut\x12\x12\n" +
-	"\x04role\x18\x02 \x01(\tR\x04role\x12\x14\n" +
+	"\tjudge_rut\x18\x01 \x01(\tR\bjudgeRut\x12\x10\n" +
+	"\x03rol\x18\x02 \x01(\tR\x03rol\x12\x14\n" +
 	"\x05banca\x18\x03 \x01(\x05R\x05banca\x12'\n" +
 	"\x0fchampionship_id\x18\x04 \x01(\tR\x0echampionshipId\"%\n" +
 	"\x13UpdateJudgeResponse\x12\x0e\n" +
@@ -1661,22 +1643,22 @@ const file_pb_roster_proto_rawDesc = "" +
 	"\x0fchampionship_id\x18\x01 \x01(\tR\x0echampionshipId\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\"L\n" +
 	"\x1dGetGymnastsByCategoryResponse\x12+\n" +
-	"\bgymnasts\x18\x01 \x03(\v2\x0f.roster.GymnastR\bgymnasts\"\xba\x01\n" +
+	"\bgymnasts\x18\x01 \x03(\v2\x0f.roster.GymnastR\bgymnasts\"\xc9\x01\n" +
 	"\x14CreateGymnastRequest\x12\x1f\n" +
 	"\vgymnast_rut\x18\x01 \x01(\tR\n" +
-	"gymnastRut\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"gymnastRut\x12!\n" +
+	"\fgymnast_name\x18\x02 \x01(\tR\vgymnastName\x12\x12\n" +
 	"\x04club\x18\x03 \x01(\tR\x04club\x12\x1a\n" +
 	"\bcategory\x18\x04 \x01(\tR\bcategory\x12\x14\n" +
 	"\x05order\x18\x05 \x01(\x05R\x05order\x12'\n" +
 	"\x0fchampionship_id\x18\x06 \x01(\tR\x0echampionshipId\"8\n" +
 	"\x15CreateGymnastResponse\x12\x1f\n" +
 	"\vgymnast_rut\x18\x01 \x01(\tR\n" +
-	"gymnastRut\"\xba\x01\n" +
+	"gymnastRut\"\xc9\x01\n" +
 	"\x14UpdateGymnastRequest\x12\x1f\n" +
 	"\vgymnast_rut\x18\x01 \x01(\tR\n" +
-	"gymnastRut\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"gymnastRut\x12!\n" +
+	"\fgymnast_name\x18\x02 \x01(\tR\vgymnastName\x12\x12\n" +
 	"\x04club\x18\x03 \x01(\tR\x04club\x12\x1a\n" +
 	"\bcategory\x18\x04 \x01(\tR\bcategory\x12\x14\n" +
 	"\x05order\x18\x05 \x01(\x05R\x05order\x12'\n" +

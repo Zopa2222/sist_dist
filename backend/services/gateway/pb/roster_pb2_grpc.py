@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-import roster_pb2 as roster__pb2
+from pb import roster_pb2 as pb_dot_roster__pb2
 
 GRPC_GENERATED_VERSION = '1.80.0'
 GRPC_VERSION = grpc.__version__
@@ -18,7 +18,7 @@ except ImportError:
 if _version_not_supported:
     raise RuntimeError(
         f'The grpc package installed is at version {GRPC_VERSION},'
-        + ' but the generated code in roster_pb2_grpc.py depends on'
+        + ' but the generated code in pb/roster_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
         + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
         + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
@@ -41,68 +41,68 @@ class RosterServiceStub(object):
         """
         self.GetJudgeRoleByRut = channel.unary_unary(
                 '/roster.RosterService/GetJudgeRoleByRut',
-                request_serializer=roster__pb2.GetJudgeRoleByRutRequest.SerializeToString,
-                response_deserializer=roster__pb2.GetJudgeRoleByRutResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.GetJudgeRoleByRutRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.GetJudgeRoleByRutResponse.FromString,
                 _registered_method=True)
         self.GetJudgeBanca = channel.unary_unary(
                 '/roster.RosterService/GetJudgeBanca',
-                request_serializer=roster__pb2.GetJudgeBancaRequest.SerializeToString,
-                response_deserializer=roster__pb2.GetJudgeBancaResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.GetJudgeBancaRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.GetJudgeBancaResponse.FromString,
                 _registered_method=True)
         self.GetJudgesByChampionship = channel.unary_unary(
                 '/roster.RosterService/GetJudgesByChampionship',
-                request_serializer=roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
-                response_deserializer=roster__pb2.GetJudgesByChampionshipResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.GetJudgesByChampionshipResponse.FromString,
                 _registered_method=True)
         self.CreateChampionship = channel.unary_unary(
                 '/roster.RosterService/CreateChampionship',
-                request_serializer=roster__pb2.CreateChampionshipRequest.SerializeToString,
-                response_deserializer=roster__pb2.CreateChampionshipResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.CreateChampionshipRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.CreateChampionshipResponse.FromString,
                 _registered_method=True)
         self.GetActiveChampionship = channel.unary_unary(
                 '/roster.RosterService/GetActiveChampionship',
-                request_serializer=roster__pb2.GetActiveChampionshipRequest.SerializeToString,
-                response_deserializer=roster__pb2.GetActiveChampionshipResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.GetActiveChampionshipRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.GetActiveChampionshipResponse.FromString,
                 _registered_method=True)
         self.GetCategoriesByChampionship = channel.unary_unary(
                 '/roster.RosterService/GetCategoriesByChampionship',
-                request_serializer=roster__pb2.GetCategoriesByChampionshipRequest.SerializeToString,
-                response_deserializer=roster__pb2.GetCategoriesByChampionshipResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.GetCategoriesByChampionshipRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.GetCategoriesByChampionshipResponse.FromString,
                 _registered_method=True)
         self.GetGymnastsByCategory = channel.unary_unary(
                 '/roster.RosterService/GetGymnastsByCategory',
-                request_serializer=roster__pb2.GetGymnastsByCategoryRequest.SerializeToString,
-                response_deserializer=roster__pb2.GetGymnastsByCategoryResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.GetGymnastsByCategoryRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.GetGymnastsByCategoryResponse.FromString,
                 _registered_method=True)
         self.CreateGymnast = channel.unary_unary(
                 '/roster.RosterService/CreateGymnast',
-                request_serializer=roster__pb2.CreateGymnastRequest.SerializeToString,
-                response_deserializer=roster__pb2.CreateGymnastResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.CreateGymnastRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.CreateGymnastResponse.FromString,
                 _registered_method=True)
         self.UpdateGymnast = channel.unary_unary(
                 '/roster.RosterService/UpdateGymnast',
-                request_serializer=roster__pb2.UpdateGymnastRequest.SerializeToString,
-                response_deserializer=roster__pb2.UpdateGymnastResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.UpdateGymnastRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.UpdateGymnastResponse.FromString,
                 _registered_method=True)
         self.DeleteGymnast = channel.unary_unary(
                 '/roster.RosterService/DeleteGymnast',
-                request_serializer=roster__pb2.DeleteGymnastRequest.SerializeToString,
-                response_deserializer=roster__pb2.DeleteGymnastResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.DeleteGymnastRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.DeleteGymnastResponse.FromString,
                 _registered_method=True)
         self.CreateJudge = channel.unary_unary(
                 '/roster.RosterService/CreateJudge',
-                request_serializer=roster__pb2.CreateJudgeRequest.SerializeToString,
-                response_deserializer=roster__pb2.CreateJudgeResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.CreateJudgeRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.CreateJudgeResponse.FromString,
                 _registered_method=True)
         self.UpdateJudge = channel.unary_unary(
                 '/roster.RosterService/UpdateJudge',
-                request_serializer=roster__pb2.UpdateJudgeRequest.SerializeToString,
-                response_deserializer=roster__pb2.UpdateJudgeResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.UpdateJudgeRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.UpdateJudgeResponse.FromString,
                 _registered_method=True)
         self.DeleteJudge = channel.unary_unary(
                 '/roster.RosterService/DeleteJudge',
-                request_serializer=roster__pb2.DeleteJudgeRequest.SerializeToString,
-                response_deserializer=roster__pb2.DeleteJudgeResponse.FromString,
+                request_serializer=pb_dot_roster__pb2.DeleteJudgeRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.DeleteJudgeResponse.FromString,
                 _registered_method=True)
 
 
@@ -202,68 +202,68 @@ def add_RosterServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'GetJudgeRoleByRut': grpc.unary_unary_rpc_method_handler(
                     servicer.GetJudgeRoleByRut,
-                    request_deserializer=roster__pb2.GetJudgeRoleByRutRequest.FromString,
-                    response_serializer=roster__pb2.GetJudgeRoleByRutResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.GetJudgeRoleByRutRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.GetJudgeRoleByRutResponse.SerializeToString,
             ),
             'GetJudgeBanca': grpc.unary_unary_rpc_method_handler(
                     servicer.GetJudgeBanca,
-                    request_deserializer=roster__pb2.GetJudgeBancaRequest.FromString,
-                    response_serializer=roster__pb2.GetJudgeBancaResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.GetJudgeBancaRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.GetJudgeBancaResponse.SerializeToString,
             ),
             'GetJudgesByChampionship': grpc.unary_unary_rpc_method_handler(
                     servicer.GetJudgesByChampionship,
-                    request_deserializer=roster__pb2.GetJudgesByChampionshipRequest.FromString,
-                    response_serializer=roster__pb2.GetJudgesByChampionshipResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.GetJudgesByChampionshipRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.GetJudgesByChampionshipResponse.SerializeToString,
             ),
             'CreateChampionship': grpc.unary_unary_rpc_method_handler(
                     servicer.CreateChampionship,
-                    request_deserializer=roster__pb2.CreateChampionshipRequest.FromString,
-                    response_serializer=roster__pb2.CreateChampionshipResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.CreateChampionshipRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.CreateChampionshipResponse.SerializeToString,
             ),
             'GetActiveChampionship': grpc.unary_unary_rpc_method_handler(
                     servicer.GetActiveChampionship,
-                    request_deserializer=roster__pb2.GetActiveChampionshipRequest.FromString,
-                    response_serializer=roster__pb2.GetActiveChampionshipResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.GetActiveChampionshipRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.GetActiveChampionshipResponse.SerializeToString,
             ),
             'GetCategoriesByChampionship': grpc.unary_unary_rpc_method_handler(
                     servicer.GetCategoriesByChampionship,
-                    request_deserializer=roster__pb2.GetCategoriesByChampionshipRequest.FromString,
-                    response_serializer=roster__pb2.GetCategoriesByChampionshipResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.GetCategoriesByChampionshipRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.GetCategoriesByChampionshipResponse.SerializeToString,
             ),
             'GetGymnastsByCategory': grpc.unary_unary_rpc_method_handler(
                     servicer.GetGymnastsByCategory,
-                    request_deserializer=roster__pb2.GetGymnastsByCategoryRequest.FromString,
-                    response_serializer=roster__pb2.GetGymnastsByCategoryResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.GetGymnastsByCategoryRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.GetGymnastsByCategoryResponse.SerializeToString,
             ),
             'CreateGymnast': grpc.unary_unary_rpc_method_handler(
                     servicer.CreateGymnast,
-                    request_deserializer=roster__pb2.CreateGymnastRequest.FromString,
-                    response_serializer=roster__pb2.CreateGymnastResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.CreateGymnastRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.CreateGymnastResponse.SerializeToString,
             ),
             'UpdateGymnast': grpc.unary_unary_rpc_method_handler(
                     servicer.UpdateGymnast,
-                    request_deserializer=roster__pb2.UpdateGymnastRequest.FromString,
-                    response_serializer=roster__pb2.UpdateGymnastResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.UpdateGymnastRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.UpdateGymnastResponse.SerializeToString,
             ),
             'DeleteGymnast': grpc.unary_unary_rpc_method_handler(
                     servicer.DeleteGymnast,
-                    request_deserializer=roster__pb2.DeleteGymnastRequest.FromString,
-                    response_serializer=roster__pb2.DeleteGymnastResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.DeleteGymnastRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.DeleteGymnastResponse.SerializeToString,
             ),
             'CreateJudge': grpc.unary_unary_rpc_method_handler(
                     servicer.CreateJudge,
-                    request_deserializer=roster__pb2.CreateJudgeRequest.FromString,
-                    response_serializer=roster__pb2.CreateJudgeResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.CreateJudgeRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.CreateJudgeResponse.SerializeToString,
             ),
             'UpdateJudge': grpc.unary_unary_rpc_method_handler(
                     servicer.UpdateJudge,
-                    request_deserializer=roster__pb2.UpdateJudgeRequest.FromString,
-                    response_serializer=roster__pb2.UpdateJudgeResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.UpdateJudgeRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.UpdateJudgeResponse.SerializeToString,
             ),
             'DeleteJudge': grpc.unary_unary_rpc_method_handler(
                     servicer.DeleteJudge,
-                    request_deserializer=roster__pb2.DeleteJudgeRequest.FromString,
-                    response_serializer=roster__pb2.DeleteJudgeResponse.SerializeToString,
+                    request_deserializer=pb_dot_roster__pb2.DeleteJudgeRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.DeleteJudgeResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -296,8 +296,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/GetJudgeRoleByRut',
-            roster__pb2.GetJudgeRoleByRutRequest.SerializeToString,
-            roster__pb2.GetJudgeRoleByRutResponse.FromString,
+            pb_dot_roster__pb2.GetJudgeRoleByRutRequest.SerializeToString,
+            pb_dot_roster__pb2.GetJudgeRoleByRutResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -323,8 +323,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/GetJudgeBanca',
-            roster__pb2.GetJudgeBancaRequest.SerializeToString,
-            roster__pb2.GetJudgeBancaResponse.FromString,
+            pb_dot_roster__pb2.GetJudgeBancaRequest.SerializeToString,
+            pb_dot_roster__pb2.GetJudgeBancaResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -350,8 +350,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/GetJudgesByChampionship',
-            roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
-            roster__pb2.GetJudgesByChampionshipResponse.FromString,
+            pb_dot_roster__pb2.GetJudgesByChampionshipRequest.SerializeToString,
+            pb_dot_roster__pb2.GetJudgesByChampionshipResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -377,8 +377,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/CreateChampionship',
-            roster__pb2.CreateChampionshipRequest.SerializeToString,
-            roster__pb2.CreateChampionshipResponse.FromString,
+            pb_dot_roster__pb2.CreateChampionshipRequest.SerializeToString,
+            pb_dot_roster__pb2.CreateChampionshipResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -404,8 +404,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/GetActiveChampionship',
-            roster__pb2.GetActiveChampionshipRequest.SerializeToString,
-            roster__pb2.GetActiveChampionshipResponse.FromString,
+            pb_dot_roster__pb2.GetActiveChampionshipRequest.SerializeToString,
+            pb_dot_roster__pb2.GetActiveChampionshipResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -431,8 +431,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/GetCategoriesByChampionship',
-            roster__pb2.GetCategoriesByChampionshipRequest.SerializeToString,
-            roster__pb2.GetCategoriesByChampionshipResponse.FromString,
+            pb_dot_roster__pb2.GetCategoriesByChampionshipRequest.SerializeToString,
+            pb_dot_roster__pb2.GetCategoriesByChampionshipResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -458,8 +458,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/GetGymnastsByCategory',
-            roster__pb2.GetGymnastsByCategoryRequest.SerializeToString,
-            roster__pb2.GetGymnastsByCategoryResponse.FromString,
+            pb_dot_roster__pb2.GetGymnastsByCategoryRequest.SerializeToString,
+            pb_dot_roster__pb2.GetGymnastsByCategoryResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -485,8 +485,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/CreateGymnast',
-            roster__pb2.CreateGymnastRequest.SerializeToString,
-            roster__pb2.CreateGymnastResponse.FromString,
+            pb_dot_roster__pb2.CreateGymnastRequest.SerializeToString,
+            pb_dot_roster__pb2.CreateGymnastResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -512,8 +512,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/UpdateGymnast',
-            roster__pb2.UpdateGymnastRequest.SerializeToString,
-            roster__pb2.UpdateGymnastResponse.FromString,
+            pb_dot_roster__pb2.UpdateGymnastRequest.SerializeToString,
+            pb_dot_roster__pb2.UpdateGymnastResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -539,8 +539,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/DeleteGymnast',
-            roster__pb2.DeleteGymnastRequest.SerializeToString,
-            roster__pb2.DeleteGymnastResponse.FromString,
+            pb_dot_roster__pb2.DeleteGymnastRequest.SerializeToString,
+            pb_dot_roster__pb2.DeleteGymnastResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -566,8 +566,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/CreateJudge',
-            roster__pb2.CreateJudgeRequest.SerializeToString,
-            roster__pb2.CreateJudgeResponse.FromString,
+            pb_dot_roster__pb2.CreateJudgeRequest.SerializeToString,
+            pb_dot_roster__pb2.CreateJudgeResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -593,8 +593,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/UpdateJudge',
-            roster__pb2.UpdateJudgeRequest.SerializeToString,
-            roster__pb2.UpdateJudgeResponse.FromString,
+            pb_dot_roster__pb2.UpdateJudgeRequest.SerializeToString,
+            pb_dot_roster__pb2.UpdateJudgeResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -620,8 +620,8 @@ class RosterService(object):
             request,
             target,
             '/roster.RosterService/DeleteJudge',
-            roster__pb2.DeleteJudgeRequest.SerializeToString,
-            roster__pb2.DeleteJudgeResponse.FromString,
+            pb_dot_roster__pb2.DeleteJudgeRequest.SerializeToString,
+            pb_dot_roster__pb2.DeleteJudgeResponse.FromString,
             options,
             channel_credentials,
             insecure,

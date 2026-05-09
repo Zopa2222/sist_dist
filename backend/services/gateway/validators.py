@@ -33,7 +33,7 @@ async def validate_judge_banca(
         )
         channel.close()
 
-        role = resp.role
+        role = resp.rol
         banca = resp.banca
 
         if expected_banca is not None and banca != expected_banca:
@@ -77,7 +77,7 @@ async def get_active_gymnast(championship: str, category: str) -> dict | None:
                 "da": resp.da,
                 "a": list(resp.a),
                 "e": list(resp.e),
-                "descuento": resp.descuento,
+                "descuento": resp.desc,
                 "total": resp.total,
             }
         return None

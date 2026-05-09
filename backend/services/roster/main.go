@@ -110,7 +110,7 @@ func (s *server) GetActiveChampionship(
 	name, _ := championship["name"].(string)
 
 	return &pb.GetActiveChampionshipResponse{
-		ChampionshipId: fmt.Sprintf("%v", championship["_id"]),
+		ChampionshipId: name,
 		Name:           name,
 		Date:           time.Now().Format("2006-01-02"),
 		Categories:     []string{},
@@ -128,16 +128,13 @@ func (s *server) CreateGymnast(
 
 	log.Printf("CreateGymnast: %s", req.GymnastRut)
 
-	collection := s.db.Collection("gymnasts")
+	collection := s.client.Database(req.ChampionshipId).Collection(req.Category)
 
 	doc := bson.M{
-		"gymnast_rut":     req.GymnastRut,
-		"name":            req.Name,
-		"club":            req.Club,
-		"category":        req.Category,
-		"order":           req.Order,
-		"championship_id": req.ChampionshipId,
-		"created_at":      time.Now(),
+		"gymnast_rut":  req.GymnastRut,
+		"gymnast_name": req.GymnastName,
+		"club":         req.Club,
+		"order":        req.Order,
 	}
 
 	_, err := collection.InsertOne(ctx, doc)
@@ -157,19 +154,17 @@ func (s *server) UpdateGymnast(
 
 	log.Printf("UpdateGymnast: %s", req.GymnastRut)
 
-	collection := s.db.Collection("gymnasts")
+	collection := s.client.Database(req.ChampionshipId).Collection(req.Category)
 
 	filter := bson.M{
-		"gymnast_rut":     req.GymnastRut,
-		"championship_id": req.ChampionshipId,
+		"gymnast_rut": req.GymnastRut,
 	}
 
 	update := bson.M{
 		"$set": bson.M{
-			"name":     req.Name,
-			"club":     req.Club,
-			"category": req.Category,
-			"order":    req.Order,
+			"gymnast_name": req.GymnastName,
+			"club":         req.Club,
+			"order":        req.Order,
 		},
 	}
 
@@ -190,16 +185,24 @@ func (s *server) DeleteGymnast(
 
 	log.Printf("DeleteGymnast: %s", req.GymnastRut)
 
-	collection := s.db.Collection("gymnasts")
+	db := s.client.Database(req.ChampionshipId)
 
-	filter := bson.M{
-		"gymnast_rut":     req.GymnastRut,
-		"championship_id": req.ChampionshipId,
-	}
-
-	_, err := collection.DeleteOne(ctx, filter)
+	collections, err := db.ListCollectionNames(ctx, bson.M{})
 	if err != nil {
 		return nil, err
+	}
+
+	for _, collName := range collections {
+		if collName == "jueces" {
+			continue
+		}
+		result, err := db.Collection(collName).DeleteOne(ctx, bson.M{"gymnast_rut": req.GymnastRut})
+		if err != nil {
+			return nil, err
+		}
+		if result.DeletedCount > 0 {
+			break
+		}
 	}
 
 	return &pb.DeleteGymnastResponse{
@@ -214,14 +217,9 @@ func (s *server) GetGymnastsByCategory(
 
 	log.Printf("GetGymnastsByCategory: %s", req.Category)
 
-	collection := s.db.Collection("gymnasts")
+	collection := s.client.Database(req.ChampionshipId).Collection(req.Category)
 
-	filter := bson.M{
-		"championship_id": req.ChampionshipId,
-		"category":        req.Category,
-	}
-
-	cursor, err := collection.Find(ctx, filter)
+	cursor, err := collection.Find(ctx, bson.M{})
 	if err != nil {
 		return nil, err
 	}
@@ -237,10 +235,10 @@ func (s *server) GetGymnastsByCategory(
 		}
 
 		gymnast := &pb.Gymnast{
-			GymnastRut: getString(doc, "gymnast_rut"),
-			Name:       getString(doc, "name"),
-			Club:       getString(doc, "club"),
-			Order:      getInt32(doc, "order"),
+			GymnastRut:  getString(doc, "gymnast_rut"),
+			GymnastName: getString(doc, "gymnast_name"),
+			Club:        getString(doc, "club"),
+			Order:       getInt32(doc, "order"),
 		}
 
 		gymnasts = append(gymnasts, gymnast)
@@ -262,15 +260,12 @@ func (s *server) CreateJudge(
 
 	log.Printf("CreateJudge: %s", req.Rut)
 
-	collection := s.db.Collection("judges")
+	collection := s.client.Database(req.ChampionshipId).Collection("jueces")
 
 	doc := bson.M{
-		"rut":              req.Rut,
-		"name":             req.Name,
-		"role":             req.Role,
-		"banca":            req.Banca,
-		"championship_id":  req.ChampionshipId,
-		"created_at":       time.Now(),
+		"rut":   req.Rut,
+		"rol":   req.Rol,
+		"banca": req.Banca,
 	}
 
 	_, err := collection.InsertOne(ctx, doc)
@@ -288,16 +283,15 @@ func (s *server) UpdateJudge(
 	req *pb.UpdateJudgeRequest,
 ) (*pb.UpdateJudgeResponse, error) {
 
-	collection := s.db.Collection("judges")
+	collection := s.client.Database(req.ChampionshipId).Collection("jueces")
 
 	filter := bson.M{
-		"rut":              req.JudgeRut,
-		"championship_id":  req.ChampionshipId,
+		"rut": req.JudgeRut,
 	}
 
 	update := bson.M{
 		"$set": bson.M{
-			"role":  req.Role,
+			"rol":   req.Rol,
 			"banca": req.Banca,
 		},
 	}
@@ -317,11 +311,10 @@ func (s *server) DeleteJudge(
 	req *pb.DeleteJudgeRequest,
 ) (*pb.DeleteJudgeResponse, error) {
 
-	collection := s.db.Collection("judges")
+	collection := s.client.Database(req.ChampionshipId).Collection("jueces")
 
 	filter := bson.M{
-		"rut":              req.JudgeRut,
-		"championship_id":  req.ChampionshipId,
+		"rut": req.JudgeRut,
 	}
 
 	_, err := collection.DeleteOne(ctx, filter)
@@ -339,11 +332,10 @@ func (s *server) GetJudgeRoleByRut(
 	req *pb.GetJudgeRoleByRutRequest,
 ) (*pb.GetJudgeRoleByRutResponse, error) {
 
-	collection := s.db.Collection("judges")
+	collection := s.client.Database(req.ChampionshipId).Collection("jueces")
 
 	filter := bson.M{
-		"rut":              req.JudgeRut,
-		"championship_id":  req.ChampionshipId,
+		"rut": req.JudgeRut,
 	}
 
 	var judge bson.M
@@ -354,7 +346,7 @@ func (s *server) GetJudgeRoleByRut(
 	}
 
 	return &pb.GetJudgeRoleByRutResponse{
-		Role:  getString(judge, "role"),
+		Rol:   getString(judge, "rol"),
 		Banca: getInt32(judge, "banca"),
 	}, nil
 }
@@ -364,11 +356,10 @@ func (s *server) GetJudgeBanca(
 	req *pb.GetJudgeBancaRequest,
 ) (*pb.GetJudgeBancaResponse, error) {
 
-	collection := s.db.Collection("judges")
+	collection := s.client.Database(req.ChampionshipId).Collection("jueces")
 
 	filter := bson.M{
-		"rut":              req.JudgeRut,
-		"championship_id":  req.ChampionshipId,
+		"rut": req.JudgeRut,
 	}
 
 	var judge bson.M
@@ -388,11 +379,9 @@ func (s *server) GetJudgesByChampionship(
 	req *pb.GetJudgesByChampionshipRequest,
 ) (*pb.GetJudgesByChampionshipResponse, error) {
 
-	collection := s.db.Collection("judges")
+	collection := s.client.Database(req.ChampionshipId).Collection("jueces")
 
-	cursor, err := collection.Find(ctx, bson.M{
-		"championship_id": req.ChampionshipId,
-	})
+	cursor, err := collection.Find(ctx, bson.M{})
 
 	if err != nil {
 		return nil, err
@@ -410,10 +399,9 @@ func (s *server) GetJudgesByChampionship(
 		}
 
 		judges = append(judges, &pb.Judge{
-			Rut:    getString(doc, "rut"),
-			Name:   getString(doc, "name"),
-			Role:   getString(doc, "role"),
-			Banca:  getInt32(doc, "banca"),
+			Rut:   getString(doc, "rut"),
+			Rol:   getString(doc, "rol"),
+			Banca: getInt32(doc, "banca"),
 		})
 	}
 
@@ -431,21 +419,16 @@ func (s *server) GetCategoriesByChampionship(
 	req *pb.GetCategoriesByChampionshipRequest,
 ) (*pb.GetCategoriesByChampionshipResponse, error) {
 
-	collection := s.db.Collection("gymnasts")
-
-	cursor, err := collection.Distinct(ctx, "category", bson.M{
-		"championship_id": req.ChampionshipId,
-	})
-
+	collectionNames, err := s.client.Database(req.ChampionshipId).ListCollectionNames(ctx, bson.M{})
 	if err != nil {
 		return nil, err
 	}
 
 	var categories []string
 
-	for _, c := range cursor {
-		if str, ok := c.(string); ok {
-			categories = append(categories, str)
+	for _, name := range collectionNames {
+		if name != "jueces" {
+			categories = append(categories, name)
 		}
 	}
 

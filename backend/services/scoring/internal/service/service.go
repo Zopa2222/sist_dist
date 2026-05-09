@@ -84,14 +84,14 @@ func toProtoScore(doc model.GymnastDocument) *pb.Score {
 
 	return &pb.Score{
 		GymnastRut: doc.GymnastRut,
-		Name:       doc.Name,
-		Club:       doc.Club,
-		Order:      doc.Order,
+		Name:       "",
+		Club:       "",
+		Order:      0,
 		Db:         dbVal,
 		Da:         daVal,
 		A:          doc.A,
 		E:          doc.E,
-		Descuento:  descVal,
+		Desc:  descVal,
 		Total:      totalVal,
 		IsPublic:   doc.IsPublic,
 	}
@@ -115,12 +115,12 @@ func toProtoPublicScore(doc model.GymnastDocument) *pb.PublicScore {
 
 	return &pb.PublicScore{
 		GymnastRut: doc.GymnastRut,
-		Name:       doc.Name,
-		Club:       doc.Club,
-		Order:      doc.Order,
+		Name:       "",
+		Club:       "",
+		Order:      0,
 		Db:         dbVal,
 		Da:         daVal,
-		Descuento:  descVal,
+		Desc:  descVal,
 		Total:      totalVal,
 	}
 }
@@ -152,14 +152,14 @@ func (s *Service) RecalculateGymnast(ctx context.Context, championship, category
 
 	return &pb.Score{
 		GymnastRut: doc.GymnastRut,
-		Name:       doc.Name,
-		Club:       doc.Club,
-		Order:      doc.Order,
+		Name:       "",
+		Club:       "",
+		Order:      0,
 		Db:         dbVal,
 		Da:         daVal,
 		A:          doc.A,
 		E:          doc.E,
-		Descuento:  descVal,
+		Desc:  descVal,
 		Total:      total,
 		IsPublic:   doc.IsPublic,
 	}
@@ -231,13 +231,13 @@ func (s *Service) GetGymnastDisplay(ctx context.Context, championship, category 
 
 	return &pb.GetGymnastDisplayResponse{
 		GymnastRut: doc.GymnastRut,
-		Name:       doc.Name,
-		Club:       doc.Club,
+		Name:       "",
+		Club:       "",
 		Db:         dbVal,
 		Da:         daVal,
 		A:          doc.A,
 		E:          doc.E,
-		Descuento:  descVal,
+		Desc:  descVal,
 		Total:      totalVal,
 	}, nil
 }
@@ -257,19 +257,11 @@ func (s *Service) GetActiveGymnast(ctx context.Context, banca int32) (*pb.GetAct
 		return nil, err
 	}
 
-	doc, err := s.repo.GetGymnast(ctx, active.Championship, active.Category, active.Rut)
-	if err != nil {
-		return &pb.GetActiveGymnastResponse{
-			GymnastRut: active.Rut,
-			Category:   active.Category,
-		}, nil
-	}
-
 	return &pb.GetActiveGymnastResponse{
 		GymnastRut: active.Rut,
-		Name:       doc.Name,
-		Club:       doc.Club,
-		Category:   active.Category,
+		Name:       "",
+		Club:       "",
+		Category:   "",
 	}, nil
 }
 
@@ -335,8 +327,8 @@ func (s *Service) GetCategoryRanking(ctx context.Context, championship, category
 	for i, doc := range docs {
 		ranking[i] = &pb.RankedGymnast{
 			Position: int32(i + 1),
-			Name:     doc.Name,
-			Club:     doc.Club,
+			Name:     "",
+			Club:     "",
 			Total:    float64Ptr(doc.Total),
 		}
 	}

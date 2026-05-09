@@ -9,25 +9,15 @@ import (
 	"scoring-service/internal/service"
 )
 
-// Handler implements the gRPC ScoringServer interface.
+// Handler implements the gRPC ScoringServiceServer interface.
 type Handler struct {
-	pb.UnimplementedScoringServer
+	pb.UnimplementedScoringServiceServer
 	svc *service.Service
 }
 
 // New creates a new Handler with the given service.
 func New(svc *service.Service) *Handler {
 	return &Handler{svc: svc}
-}
-
-// HealthCheck returns the health status of the service.
-func (h *Handler) HealthCheck(ctx context.Context, req *pb.HealthCheckRequest) (*pb.HealthCheckResponse, error) {
-	log.Printf("[HANDLER] HealthCheck")
-	return &pb.HealthCheckResponse{
-		Status:  "ok",
-		Service: "scoring-service",
-		Ready:   true,
-	}, nil
 }
 
 // InitializeChampionship creates a championship with categories and gymnasts.
@@ -40,9 +30,6 @@ func (h *Handler) InitializeChampionship(ctx context.Context, req *pb.Initialize
 		for i, g := range cat.Gymnasts {
 			gymnasts[i] = model.GymnastDocument{
 				GymnastRut: g.GymnastRut,
-				Name:       g.Name,
-				Club:       g.Club,
-				Order:      g.Order,
 				A:          []float64{},
 				E:          []float64{},
 			}
@@ -52,10 +39,12 @@ func (h *Handler) InitializeChampionship(ctx context.Context, req *pb.Initialize
 
 	if err := h.svc.InitializeChampionship(ctx, req.Championship, categories); err != nil {
 		log.Printf("[HANDLER] Error initializing championship: %v", err)
-		return &pb.InitializeChampionshipResponse{Ok: false}, err
+		return nil, err
 	}
 
-	return &pb.InitializeChampionshipResponse{Ok: true}, nil
+	return &pb.InitializeChampionshipResponse{
+		Championship: req.Championship,
+	}, nil
 }
 
 // StoreScore stores a single score and recalculates the total.
@@ -68,7 +57,17 @@ func (h *Handler) StoreScore(ctx context.Context, req *pb.StoreScoreRequest) (*p
 		return &pb.StoreScoreResponse{Ok: false}, err
 	}
 
-	return &pb.StoreScoreResponse{Ok: true, ScoreSummary: score}, nil
+	return &pb.StoreScoreResponse{
+		Ok: true,
+		ScoreSummary: &pb.ScoreSummary{
+			Db:    score.Db,
+			Da:    score.Da,
+			A:     score.A,
+			E:     score.E,
+			Desc:  score.Desc,
+			Total: score.Total,
+		},
+	}, nil
 }
 
 // UpdateScore updates a specific score and recalculates the total.
@@ -81,7 +80,17 @@ func (h *Handler) UpdateScore(ctx context.Context, req *pb.UpdateScoreRequest) (
 		return &pb.UpdateScoreResponse{Ok: false}, err
 	}
 
-	return &pb.UpdateScoreResponse{Ok: true, ScoreSummary: score}, nil
+	return &pb.UpdateScoreResponse{
+		Ok: true,
+		ScoreSummary: &pb.ScoreSummary{
+			Db:    score.Db,
+			Da:    score.Da,
+			A:     score.A,
+			E:     score.E,
+			Desc:  score.Desc,
+			Total: score.Total,
+		},
+	}, nil
 }
 
 // GetFinalResults returns all gymnasts in a category with full scores.
@@ -110,11 +119,12 @@ func (h *Handler) GetGymnastDisplay(ctx context.Context, req *pb.GetGymnastDispl
 	return resp, nil
 }
 
-// SetGymnastDisplay sets the active gymnast for a banca.
+// SetGymnastDisplay sets the active gymnast for display.
 func (h *Handler) SetGymnastDisplay(ctx context.Context, req *pb.SetGymnastDisplayRequest) (*pb.SetGymnastDisplayResponse, error) {
-	log.Printf("[HANDLER] SetGymnastDisplay: %s/%s/%s banca=%d", req.Championship, req.Category, req.GymnastRut, req.Banca)
+	log.Printf("[HANDLER] SetGymnastDisplay: %s/%s/%s", req.Championship, req.Category, req.GymnastRut)
 
-	if err := h.svc.SetGymnastDisplay(ctx, req.GymnastRut, req.Category, req.Championship, req.Banca); err != nil {
+	// Use banca=0 as default since the proto no longer includes banca
+	if err := h.svc.SetGymnastDisplay(ctx, req.GymnastRut, req.Category, req.Championship, 0); err != nil {
 		log.Printf("[HANDLER] Error setting gymnast display: %v", err)
 		return &pb.SetGymnastDisplayResponse{Ok: false}, err
 	}

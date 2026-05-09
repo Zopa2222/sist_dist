@@ -92,7 +92,7 @@ def roster_stub():
 def scoring_stub():
     import scoring_pb2_grpc
     channel = _create_channel(SCORING_SERVICE_HOST, SCORING_SERVICE_PORT)
-    return scoring_pb2_grpc.ScoringStub(channel), channel
+    return scoring_pb2_grpc.ScoringServiceStub(channel), channel
 
 
 def results_stub():

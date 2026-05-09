@@ -157,7 +157,7 @@ func (r *Repository) StoreScore(ctx context.Context, championship, category, gym
 	case "e":
 		updateDoc = bson.M{"$push": bson.M{"e": value}}
 	case "desc":
-		updateDoc = bson.M{"$set": bson.M{"descuento": value}}
+		updateDoc = bson.M{"$set": bson.M{"desc": value}}
 	default:
 		return fmt.Errorf("unknown role: %s", role)
 	}
@@ -180,7 +180,7 @@ func (r *Repository) UpdateScore(ctx context.Context, championship, category, gy
 	case "da":
 		updateDoc = bson.M{"$set": bson.M{"da": value}}
 	case "desc":
-		updateDoc = bson.M{"$set": bson.M{"descuento": value}}
+		updateDoc = bson.M{"$set": bson.M{"desc": value}}
 	case "a":
 		updateDoc = bson.M{"$set": bson.M{fmt.Sprintf("a.%d", index): value}}
 	case "e":
@@ -241,13 +241,10 @@ func (r *Repository) SetGymnastDisplay(ctx context.Context, gymnastRut, category
 	collection := r.client.Database("global_db").Collection("gimnasta_activa")
 	return r.withRetry(ctx, func() error {
 		_, err := collection.UpdateOne(ctx,
-			bson.M{},
+			bson.M{"_id": banca},
 			bson.M{"$set": bson.M{
-				"rut":          gymnastRut,
-				"banca":        banca,
-				"category":     category,
-				"championship": championship,
-				"updated_at":   time.Now().Format(time.RFC3339),
+				"rut":        gymnastRut,
+				"updated_at": time.Now().Format(time.RFC3339),
 			}},
 			options.Update().SetUpsert(true))
 		return err
@@ -260,7 +257,7 @@ func (r *Repository) GetActiveGymnastByCategory(ctx context.Context, category st
 	var doc model.GymnastActive
 
 	err := r.withRetry(ctx, func() error {
-		return collection.FindOne(ctx, bson.M{"category": category}).Decode(&doc)
+		return collection.FindOne(ctx, bson.M{}).Decode(&doc)
 	})
 	if err != nil {
 		return nil, err
@@ -274,7 +271,7 @@ func (r *Repository) GetActiveGymnastByBanca(ctx context.Context, banca int32) (
 	var doc model.GymnastActive
 
 	err := r.withRetry(ctx, func() error {
-		return collection.FindOne(ctx, bson.M{"banca": banca}).Decode(&doc)
+		return collection.FindOne(ctx, bson.M{"_id": banca}).Decode(&doc)
 	})
 	if err != nil {
 		return nil, err

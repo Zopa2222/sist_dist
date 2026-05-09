@@ -14,26 +14,49 @@ async def get_gymnast_display(
     championship: str = Query(...), category: str = Query(...)
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
+    import roster_pb2
+    from grpc_clients import scoring_stub, roster_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.GetGymnastDisplay(
+        stub_s, ch_s = scoring_stub()
+        resp = stub_s.GetGymnastDisplay(
             scoring_pb2.GetGymnastDisplayRequest(
                 championship=championship, category=category
             ),
             timeout=5,
         )
-        channel.close()
+        ch_s.close()
+
+        # Fetch name/club from roster since scoring no longer stores them
+        name = ""
+        club = ""
+        if resp.gymnast_rut:
+            try:
+                stub_r, ch_r = roster_stub()
+                gym_resp = stub_r.GetGymnastsByCategory(
+                    roster_pb2.GetGymnastsByCategoryRequest(
+                        championship_id=championship, category=category
+                    ),
+                    timeout=5,
+                )
+                ch_r.close()
+                for g in gym_resp.gymnasts:
+                    if g.gymnast_rut == resp.gymnast_rut:
+                        name = g.gymnast_name
+                        club = g.club
+                        break
+            except Exception:
+                pass
+
         return {
             "gymnast_rut": resp.gymnast_rut,
-            "name": resp.name,
-            "club": resp.club,
+            "name": name,
+            "club": club,
             "db": resp.db,
             "da": resp.da,
             "a": list(resp.a),
             "e": list(resp.e),
-            "descuento": resp.descuento,
+            "descuento": resp.desc,
             "total": resp.total,
         }
     except grpc.RpcError as e:

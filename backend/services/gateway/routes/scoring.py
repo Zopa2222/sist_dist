@@ -267,7 +267,7 @@ async def get_categoria(
         ch_s.close()
         ch_r.close()
 
-        gym_map = {g.gymnast_rut: (g.name, g.club) for g in gym_resp.gymnasts}
+        gym_map = {g.gymnast_rut: (g.gymnast_name, g.club) for g in gym_resp.gymnasts}
 
         return {
             "championship": championship,
@@ -281,7 +281,7 @@ async def get_categoria(
                     "da": s.da,
                     "a": list(s.a),
                     "e": list(s.e),
-                    "desc": s.descuento,
+                    "desc": s.desc,
                     "total": s.total,
                 }
                 for s in resp.gymnasts
@@ -300,29 +300,47 @@ async def get_public_results(
     championship: str = Query(...), category: str = Query(...)
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
+    import roster_pb2
+    from grpc_clients import scoring_stub, roster_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.GetPublicResults(
+        stub_s, ch_s = scoring_stub()
+        resp = stub_s.GetPublicResults(
             scoring_pb2.GetPublicResultsRequest(
                 championship=championship, category=category
             ),
             timeout=5,
         )
-        channel.close()
+        ch_s.close()
+
+        # Fetch names from roster
+        name_map = {}
+        try:
+            stub_r, ch_r = roster_stub()
+            gym_resp = stub_r.GetGymnastsByCategory(
+                roster_pb2.GetGymnastsByCategoryRequest(
+                    championship_id=championship, category=category
+                ),
+                timeout=5,
+            )
+            ch_r.close()
+            for g in gym_resp.gymnasts:
+                name_map[g.gymnast_rut] = (g.gymnast_name, g.club, g.order)
+        except Exception:
+            pass
+
         return {
             "championship": championship,
             "category": category,
             "scores": [
                 {
                     "gymnast_rut": s.gymnast_rut,
-                    "name": s.name,
-                    "club": s.club,
-                    "order": s.order,
+                    "name": name_map.get(s.gymnast_rut, ("", "", 0))[0],
+                    "club": name_map.get(s.gymnast_rut, ("", "", 0))[1],
+                    "order": name_map.get(s.gymnast_rut, ("", "", 0))[2],
                     "db": s.db,
                     "da": s.da,
-                    "descuento": s.descuento,
+                    "descuento": s.desc,
                     "total": s.total,
                 }
                 for s in resp.gymnasts

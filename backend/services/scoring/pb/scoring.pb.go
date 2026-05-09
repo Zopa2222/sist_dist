@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Supporting messages
+// GymnastDetail represents a gymnast's basic info for championship initialization.
 type GymnastDetail struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GymnastRut    string                 `protobuf:"bytes,1,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`
@@ -90,6 +90,7 @@ func (x *GymnastDetail) GetOrder() int32 {
 	return 0
 }
 
+// CategoryInput groups gymnasts under a category for initialization.
 type CategoryInput struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Category      string                 `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
@@ -142,6 +143,145 @@ func (x *CategoryInput) GetGymnasts() []*GymnastDetail {
 	return nil
 }
 
+// CategoryStatus reports how many gymnasts were inserted per category.
+type CategoryStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Category      string                 `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
+	Inserted      int32                  `protobuf:"varint,2,opt,name=inserted,proto3" json:"inserted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CategoryStatus) Reset() {
+	*x = CategoryStatus{}
+	mi := &file_pb_scoring_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CategoryStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CategoryStatus) ProtoMessage() {}
+
+func (x *CategoryStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_pb_scoring_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CategoryStatus.ProtoReflect.Descriptor instead.
+func (*CategoryStatus) Descriptor() ([]byte, []int) {
+	return file_pb_scoring_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *CategoryStatus) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *CategoryStatus) GetInserted() int32 {
+	if x != nil {
+		return x.Inserted
+	}
+	return 0
+}
+
+// ScoreSummary is a lightweight score breakdown returned after storing/updating.
+type ScoreSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Db            float64                `protobuf:"fixed64,1,opt,name=db,proto3" json:"db,omitempty"`
+	Da            float64                `protobuf:"fixed64,2,opt,name=da,proto3" json:"da,omitempty"`
+	A             []float64              `protobuf:"fixed64,3,rep,packed,name=a,proto3" json:"a,omitempty"`
+	E             []float64              `protobuf:"fixed64,4,rep,packed,name=e,proto3" json:"e,omitempty"`
+	Desc          float64                `protobuf:"fixed64,5,opt,name=desc,proto3" json:"desc,omitempty"`
+	Total         float64                `protobuf:"fixed64,6,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScoreSummary) Reset() {
+	*x = ScoreSummary{}
+	mi := &file_pb_scoring_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScoreSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScoreSummary) ProtoMessage() {}
+
+func (x *ScoreSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_pb_scoring_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScoreSummary.ProtoReflect.Descriptor instead.
+func (*ScoreSummary) Descriptor() ([]byte, []int) {
+	return file_pb_scoring_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ScoreSummary) GetDb() float64 {
+	if x != nil {
+		return x.Db
+	}
+	return 0
+}
+
+func (x *ScoreSummary) GetDa() float64 {
+	if x != nil {
+		return x.Da
+	}
+	return 0
+}
+
+func (x *ScoreSummary) GetA() []float64 {
+	if x != nil {
+		return x.A
+	}
+	return nil
+}
+
+func (x *ScoreSummary) GetE() []float64 {
+	if x != nil {
+		return x.E
+	}
+	return nil
+}
+
+func (x *ScoreSummary) GetDesc() float64 {
+	if x != nil {
+		return x.Desc
+	}
+	return 0
+}
+
+func (x *ScoreSummary) GetTotal() float64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+// Score is the full gymnast score used in final results.
 type Score struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GymnastRut    string                 `protobuf:"bytes,1,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`
@@ -152,7 +292,7 @@ type Score struct {
 	Da            float64                `protobuf:"fixed64,6,opt,name=da,proto3" json:"da,omitempty"`
 	A             []float64              `protobuf:"fixed64,7,rep,packed,name=a,proto3" json:"a,omitempty"`
 	E             []float64              `protobuf:"fixed64,8,rep,packed,name=e,proto3" json:"e,omitempty"`
-	Descuento     float64                `protobuf:"fixed64,9,opt,name=descuento,proto3" json:"descuento,omitempty"`
+	Desc          float64                `protobuf:"fixed64,9,opt,name=desc,proto3" json:"desc,omitempty"`
 	Total         float64                `protobuf:"fixed64,10,opt,name=total,proto3" json:"total,omitempty"`
 	IsPublic      bool                   `protobuf:"varint,11,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -161,7 +301,7 @@ type Score struct {
 
 func (x *Score) Reset() {
 	*x = Score{}
-	mi := &file_pb_scoring_proto_msgTypes[2]
+	mi := &file_pb_scoring_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -173,7 +313,7 @@ func (x *Score) String() string {
 func (*Score) ProtoMessage() {}
 
 func (x *Score) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[2]
+	mi := &file_pb_scoring_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -186,7 +326,7 @@ func (x *Score) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Score.ProtoReflect.Descriptor instead.
 func (*Score) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{2}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Score) GetGymnastRut() string {
@@ -245,9 +385,9 @@ func (x *Score) GetE() []float64 {
 	return nil
 }
 
-func (x *Score) GetDescuento() float64 {
+func (x *Score) GetDesc() float64 {
 	if x != nil {
-		return x.Descuento
+		return x.Desc
 	}
 	return 0
 }
@@ -266,6 +406,7 @@ func (x *Score) GetIsPublic() bool {
 	return false
 }
 
+// PublicScore is a subset of Score without A/E judges (for public display).
 type PublicScore struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GymnastRut    string                 `protobuf:"bytes,1,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`
@@ -274,7 +415,7 @@ type PublicScore struct {
 	Order         int32                  `protobuf:"varint,4,opt,name=order,proto3" json:"order,omitempty"`
 	Db            float64                `protobuf:"fixed64,5,opt,name=db,proto3" json:"db,omitempty"`
 	Da            float64                `protobuf:"fixed64,6,opt,name=da,proto3" json:"da,omitempty"`
-	Descuento     float64                `protobuf:"fixed64,7,opt,name=descuento,proto3" json:"descuento,omitempty"`
+	Desc          float64                `protobuf:"fixed64,7,opt,name=desc,proto3" json:"desc,omitempty"`
 	Total         float64                `protobuf:"fixed64,8,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -282,7 +423,7 @@ type PublicScore struct {
 
 func (x *PublicScore) Reset() {
 	*x = PublicScore{}
-	mi := &file_pb_scoring_proto_msgTypes[3]
+	mi := &file_pb_scoring_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -294,7 +435,7 @@ func (x *PublicScore) String() string {
 func (*PublicScore) ProtoMessage() {}
 
 func (x *PublicScore) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[3]
+	mi := &file_pb_scoring_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -307,7 +448,7 @@ func (x *PublicScore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicScore.ProtoReflect.Descriptor instead.
 func (*PublicScore) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{3}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PublicScore) GetGymnastRut() string {
@@ -352,9 +493,9 @@ func (x *PublicScore) GetDa() float64 {
 	return 0
 }
 
-func (x *PublicScore) GetDescuento() float64 {
+func (x *PublicScore) GetDesc() float64 {
 	if x != nil {
-		return x.Descuento
+		return x.Desc
 	}
 	return 0
 }
@@ -366,6 +507,7 @@ func (x *PublicScore) GetTotal() float64 {
 	return 0
 }
 
+// RankedGymnast represents a gymnast's position in a category ranking.
 type RankedGymnast struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Position      int32                  `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
@@ -378,7 +520,7 @@ type RankedGymnast struct {
 
 func (x *RankedGymnast) Reset() {
 	*x = RankedGymnast{}
-	mi := &file_pb_scoring_proto_msgTypes[4]
+	mi := &file_pb_scoring_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -390,7 +532,7 @@ func (x *RankedGymnast) String() string {
 func (*RankedGymnast) ProtoMessage() {}
 
 func (x *RankedGymnast) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[4]
+	mi := &file_pb_scoring_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -403,7 +545,7 @@ func (x *RankedGymnast) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RankedGymnast.ProtoReflect.Descriptor instead.
 func (*RankedGymnast) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{4}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RankedGymnast) GetPosition() int32 {
@@ -434,7 +576,6 @@ func (x *RankedGymnast) GetTotal() float64 {
 	return 0
 }
 
-// Request/Response messages
 type InitializeChampionshipRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Championship  string                 `protobuf:"bytes,1,opt,name=championship,proto3" json:"championship,omitempty"`
@@ -446,7 +587,7 @@ type InitializeChampionshipRequest struct {
 
 func (x *InitializeChampionshipRequest) Reset() {
 	*x = InitializeChampionshipRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[5]
+	mi := &file_pb_scoring_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -458,7 +599,7 @@ func (x *InitializeChampionshipRequest) String() string {
 func (*InitializeChampionshipRequest) ProtoMessage() {}
 
 func (x *InitializeChampionshipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[5]
+	mi := &file_pb_scoring_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -471,7 +612,7 @@ func (x *InitializeChampionshipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InitializeChampionshipRequest.ProtoReflect.Descriptor instead.
 func (*InitializeChampionshipRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{5}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *InitializeChampionshipRequest) GetChampionship() string {
@@ -497,14 +638,15 @@ func (x *InitializeChampionshipRequest) GetCategories() []*CategoryInput {
 
 type InitializeChampionshipResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	Championship  string                 `protobuf:"bytes,1,opt,name=championship,proto3" json:"championship,omitempty"`
+	Categories    []*CategoryStatus      `protobuf:"bytes,2,rep,name=categories,proto3" json:"categories,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InitializeChampionshipResponse) Reset() {
 	*x = InitializeChampionshipResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[6]
+	mi := &file_pb_scoring_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -516,7 +658,7 @@ func (x *InitializeChampionshipResponse) String() string {
 func (*InitializeChampionshipResponse) ProtoMessage() {}
 
 func (x *InitializeChampionshipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[6]
+	mi := &file_pb_scoring_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -529,14 +671,21 @@ func (x *InitializeChampionshipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InitializeChampionshipResponse.ProtoReflect.Descriptor instead.
 func (*InitializeChampionshipResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{6}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *InitializeChampionshipResponse) GetOk() bool {
+func (x *InitializeChampionshipResponse) GetChampionship() string {
 	if x != nil {
-		return x.Ok
+		return x.Championship
 	}
-	return false
+	return ""
+}
+
+func (x *InitializeChampionshipResponse) GetCategories() []*CategoryStatus {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
 }
 
 type StoreScoreRequest struct {
@@ -544,7 +693,7 @@ type StoreScoreRequest struct {
 	Championship  string                 `protobuf:"bytes,1,opt,name=championship,proto3" json:"championship,omitempty"`
 	Category      string                 `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
 	GymnastRut    string                 `protobuf:"bytes,3,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`
-	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"` // "db", "da", "a", "e", "desc"
 	Puntaje       float64                `protobuf:"fixed64,5,opt,name=puntaje,proto3" json:"puntaje,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -552,7 +701,7 @@ type StoreScoreRequest struct {
 
 func (x *StoreScoreRequest) Reset() {
 	*x = StoreScoreRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[7]
+	mi := &file_pb_scoring_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -564,7 +713,7 @@ func (x *StoreScoreRequest) String() string {
 func (*StoreScoreRequest) ProtoMessage() {}
 
 func (x *StoreScoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[7]
+	mi := &file_pb_scoring_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -577,7 +726,7 @@ func (x *StoreScoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreScoreRequest.ProtoReflect.Descriptor instead.
 func (*StoreScoreRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{7}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *StoreScoreRequest) GetChampionship() string {
@@ -618,14 +767,14 @@ func (x *StoreScoreRequest) GetPuntaje() float64 {
 type StoreScoreResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
-	ScoreSummary  *Score                 `protobuf:"bytes,2,opt,name=score_summary,json=scoreSummary,proto3" json:"score_summary,omitempty"`
+	ScoreSummary  *ScoreSummary          `protobuf:"bytes,2,opt,name=score_summary,json=scoreSummary,proto3" json:"score_summary,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StoreScoreResponse) Reset() {
 	*x = StoreScoreResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[8]
+	mi := &file_pb_scoring_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -637,7 +786,7 @@ func (x *StoreScoreResponse) String() string {
 func (*StoreScoreResponse) ProtoMessage() {}
 
 func (x *StoreScoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[8]
+	mi := &file_pb_scoring_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -650,7 +799,7 @@ func (x *StoreScoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreScoreResponse.ProtoReflect.Descriptor instead.
 func (*StoreScoreResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{8}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *StoreScoreResponse) GetOk() bool {
@@ -660,7 +809,7 @@ func (x *StoreScoreResponse) GetOk() bool {
 	return false
 }
 
-func (x *StoreScoreResponse) GetScoreSummary() *Score {
+func (x *StoreScoreResponse) GetScoreSummary() *ScoreSummary {
 	if x != nil {
 		return x.ScoreSummary
 	}
@@ -672,8 +821,8 @@ type UpdateScoreRequest struct {
 	Championship  string                 `protobuf:"bytes,1,opt,name=championship,proto3" json:"championship,omitempty"`
 	Category      string                 `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
 	GymnastRut    string                 `protobuf:"bytes,3,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`
-	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
-	Index         int32                  `protobuf:"varint,5,opt,name=index,proto3" json:"index,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`    // "db", "da", "a", "e", "desc"
+	Index         int32                  `protobuf:"varint,5,opt,name=index,proto3" json:"index,omitempty"` // index for repeated fields (A or E)
 	Puntaje       float64                `protobuf:"fixed64,6,opt,name=puntaje,proto3" json:"puntaje,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -681,7 +830,7 @@ type UpdateScoreRequest struct {
 
 func (x *UpdateScoreRequest) Reset() {
 	*x = UpdateScoreRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[9]
+	mi := &file_pb_scoring_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +842,7 @@ func (x *UpdateScoreRequest) String() string {
 func (*UpdateScoreRequest) ProtoMessage() {}
 
 func (x *UpdateScoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[9]
+	mi := &file_pb_scoring_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +855,7 @@ func (x *UpdateScoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScoreRequest.ProtoReflect.Descriptor instead.
 func (*UpdateScoreRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{9}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateScoreRequest) GetChampionship() string {
@@ -754,14 +903,14 @@ func (x *UpdateScoreRequest) GetPuntaje() float64 {
 type UpdateScoreResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
-	ScoreSummary  *Score                 `protobuf:"bytes,2,opt,name=score_summary,json=scoreSummary,proto3" json:"score_summary,omitempty"`
+	ScoreSummary  *ScoreSummary          `protobuf:"bytes,2,opt,name=score_summary,json=scoreSummary,proto3" json:"score_summary,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateScoreResponse) Reset() {
 	*x = UpdateScoreResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[10]
+	mi := &file_pb_scoring_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -773,7 +922,7 @@ func (x *UpdateScoreResponse) String() string {
 func (*UpdateScoreResponse) ProtoMessage() {}
 
 func (x *UpdateScoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[10]
+	mi := &file_pb_scoring_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -786,7 +935,7 @@ func (x *UpdateScoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScoreResponse.ProtoReflect.Descriptor instead.
 func (*UpdateScoreResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{10}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateScoreResponse) GetOk() bool {
@@ -796,7 +945,7 @@ func (x *UpdateScoreResponse) GetOk() bool {
 	return false
 }
 
-func (x *UpdateScoreResponse) GetScoreSummary() *Score {
+func (x *UpdateScoreResponse) GetScoreSummary() *ScoreSummary {
 	if x != nil {
 		return x.ScoreSummary
 	}
@@ -813,7 +962,7 @@ type GetFinalResultsRequest struct {
 
 func (x *GetFinalResultsRequest) Reset() {
 	*x = GetFinalResultsRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[11]
+	mi := &file_pb_scoring_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +974,7 @@ func (x *GetFinalResultsRequest) String() string {
 func (*GetFinalResultsRequest) ProtoMessage() {}
 
 func (x *GetFinalResultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[11]
+	mi := &file_pb_scoring_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +987,7 @@ func (x *GetFinalResultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFinalResultsRequest.ProtoReflect.Descriptor instead.
 func (*GetFinalResultsRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{11}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetFinalResultsRequest) GetChampionship() string {
@@ -864,7 +1013,7 @@ type GetFinalResultsResponse struct {
 
 func (x *GetFinalResultsResponse) Reset() {
 	*x = GetFinalResultsResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[12]
+	mi := &file_pb_scoring_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -876,7 +1025,7 @@ func (x *GetFinalResultsResponse) String() string {
 func (*GetFinalResultsResponse) ProtoMessage() {}
 
 func (x *GetFinalResultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[12]
+	mi := &file_pb_scoring_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -889,7 +1038,7 @@ func (x *GetFinalResultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFinalResultsResponse.ProtoReflect.Descriptor instead.
 func (*GetFinalResultsResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{12}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetFinalResultsResponse) GetGymnasts() []*Score {
@@ -909,7 +1058,7 @@ type GetGymnastDisplayRequest struct {
 
 func (x *GetGymnastDisplayRequest) Reset() {
 	*x = GetGymnastDisplayRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[13]
+	mi := &file_pb_scoring_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -921,7 +1070,7 @@ func (x *GetGymnastDisplayRequest) String() string {
 func (*GetGymnastDisplayRequest) ProtoMessage() {}
 
 func (x *GetGymnastDisplayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[13]
+	mi := &file_pb_scoring_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -934,7 +1083,7 @@ func (x *GetGymnastDisplayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGymnastDisplayRequest.ProtoReflect.Descriptor instead.
 func (*GetGymnastDisplayRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{13}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetGymnastDisplayRequest) GetChampionship() string {
@@ -960,7 +1109,7 @@ type GetGymnastDisplayResponse struct {
 	Da            float64                `protobuf:"fixed64,5,opt,name=da,proto3" json:"da,omitempty"`
 	A             []float64              `protobuf:"fixed64,6,rep,packed,name=a,proto3" json:"a,omitempty"`
 	E             []float64              `protobuf:"fixed64,7,rep,packed,name=e,proto3" json:"e,omitempty"`
-	Descuento     float64                `protobuf:"fixed64,8,opt,name=descuento,proto3" json:"descuento,omitempty"`
+	Desc          float64                `protobuf:"fixed64,8,opt,name=desc,proto3" json:"desc,omitempty"`
 	Total         float64                `protobuf:"fixed64,9,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -968,7 +1117,7 @@ type GetGymnastDisplayResponse struct {
 
 func (x *GetGymnastDisplayResponse) Reset() {
 	*x = GetGymnastDisplayResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[14]
+	mi := &file_pb_scoring_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -980,7 +1129,7 @@ func (x *GetGymnastDisplayResponse) String() string {
 func (*GetGymnastDisplayResponse) ProtoMessage() {}
 
 func (x *GetGymnastDisplayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[14]
+	mi := &file_pb_scoring_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -993,7 +1142,7 @@ func (x *GetGymnastDisplayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGymnastDisplayResponse.ProtoReflect.Descriptor instead.
 func (*GetGymnastDisplayResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{14}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetGymnastDisplayResponse) GetGymnastRut() string {
@@ -1045,9 +1194,9 @@ func (x *GetGymnastDisplayResponse) GetE() []float64 {
 	return nil
 }
 
-func (x *GetGymnastDisplayResponse) GetDescuento() float64 {
+func (x *GetGymnastDisplayResponse) GetDesc() float64 {
 	if x != nil {
-		return x.Descuento
+		return x.Desc
 	}
 	return 0
 }
@@ -1064,14 +1213,13 @@ type SetGymnastDisplayRequest struct {
 	Championship  string                 `protobuf:"bytes,1,opt,name=championship,proto3" json:"championship,omitempty"`
 	Category      string                 `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
 	GymnastRut    string                 `protobuf:"bytes,3,opt,name=gymnast_rut,json=gymnastRut,proto3" json:"gymnast_rut,omitempty"`
-	Banca         int32                  `protobuf:"varint,4,opt,name=banca,proto3" json:"banca,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetGymnastDisplayRequest) Reset() {
 	*x = SetGymnastDisplayRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[15]
+	mi := &file_pb_scoring_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1231,7 @@ func (x *SetGymnastDisplayRequest) String() string {
 func (*SetGymnastDisplayRequest) ProtoMessage() {}
 
 func (x *SetGymnastDisplayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[15]
+	mi := &file_pb_scoring_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1244,7 @@ func (x *SetGymnastDisplayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGymnastDisplayRequest.ProtoReflect.Descriptor instead.
 func (*SetGymnastDisplayRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{15}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SetGymnastDisplayRequest) GetChampionship() string {
@@ -1120,13 +1268,6 @@ func (x *SetGymnastDisplayRequest) GetGymnastRut() string {
 	return ""
 }
 
-func (x *SetGymnastDisplayRequest) GetBanca() int32 {
-	if x != nil {
-		return x.Banca
-	}
-	return 0
-}
-
 type SetGymnastDisplayResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
@@ -1136,7 +1277,7 @@ type SetGymnastDisplayResponse struct {
 
 func (x *SetGymnastDisplayResponse) Reset() {
 	*x = SetGymnastDisplayResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[16]
+	mi := &file_pb_scoring_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1289,7 @@ func (x *SetGymnastDisplayResponse) String() string {
 func (*SetGymnastDisplayResponse) ProtoMessage() {}
 
 func (x *SetGymnastDisplayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[16]
+	mi := &file_pb_scoring_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1302,7 @@ func (x *SetGymnastDisplayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGymnastDisplayResponse.ProtoReflect.Descriptor instead.
 func (*SetGymnastDisplayResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{16}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetGymnastDisplayResponse) GetOk() bool {
@@ -1180,7 +1321,7 @@ type GetActiveGymnastRequest struct {
 
 func (x *GetActiveGymnastRequest) Reset() {
 	*x = GetActiveGymnastRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[17]
+	mi := &file_pb_scoring_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +1333,7 @@ func (x *GetActiveGymnastRequest) String() string {
 func (*GetActiveGymnastRequest) ProtoMessage() {}
 
 func (x *GetActiveGymnastRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[17]
+	mi := &file_pb_scoring_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1205,7 +1346,7 @@ func (x *GetActiveGymnastRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveGymnastRequest.ProtoReflect.Descriptor instead.
 func (*GetActiveGymnastRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{17}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetActiveGymnastRequest) GetBanca() int32 {
@@ -1227,7 +1368,7 @@ type GetActiveGymnastResponse struct {
 
 func (x *GetActiveGymnastResponse) Reset() {
 	*x = GetActiveGymnastResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[18]
+	mi := &file_pb_scoring_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1239,7 +1380,7 @@ func (x *GetActiveGymnastResponse) String() string {
 func (*GetActiveGymnastResponse) ProtoMessage() {}
 
 func (x *GetActiveGymnastResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[18]
+	mi := &file_pb_scoring_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1252,7 +1393,7 @@ func (x *GetActiveGymnastResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveGymnastResponse.ProtoReflect.Descriptor instead.
 func (*GetActiveGymnastResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{18}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetActiveGymnastResponse) GetGymnastRut() string {
@@ -1294,7 +1435,7 @@ type SetPublicGymnastRequest struct {
 
 func (x *SetPublicGymnastRequest) Reset() {
 	*x = SetPublicGymnastRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[19]
+	mi := &file_pb_scoring_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1447,7 @@ func (x *SetPublicGymnastRequest) String() string {
 func (*SetPublicGymnastRequest) ProtoMessage() {}
 
 func (x *SetPublicGymnastRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[19]
+	mi := &file_pb_scoring_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1460,7 @@ func (x *SetPublicGymnastRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPublicGymnastRequest.ProtoReflect.Descriptor instead.
 func (*SetPublicGymnastRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{19}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SetPublicGymnastRequest) GetChampionship() string {
@@ -1353,7 +1494,7 @@ type SetPublicGymnastResponse struct {
 
 func (x *SetPublicGymnastResponse) Reset() {
 	*x = SetPublicGymnastResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[20]
+	mi := &file_pb_scoring_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1365,7 +1506,7 @@ func (x *SetPublicGymnastResponse) String() string {
 func (*SetPublicGymnastResponse) ProtoMessage() {}
 
 func (x *SetPublicGymnastResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[20]
+	mi := &file_pb_scoring_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +1519,7 @@ func (x *SetPublicGymnastResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPublicGymnastResponse.ProtoReflect.Descriptor instead.
 func (*SetPublicGymnastResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{20}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SetPublicGymnastResponse) GetOk() bool {
@@ -1406,7 +1547,7 @@ type SetPrivateGymnastRequest struct {
 
 func (x *SetPrivateGymnastRequest) Reset() {
 	*x = SetPrivateGymnastRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[21]
+	mi := &file_pb_scoring_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1418,7 +1559,7 @@ func (x *SetPrivateGymnastRequest) String() string {
 func (*SetPrivateGymnastRequest) ProtoMessage() {}
 
 func (x *SetPrivateGymnastRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[21]
+	mi := &file_pb_scoring_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1431,7 +1572,7 @@ func (x *SetPrivateGymnastRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPrivateGymnastRequest.ProtoReflect.Descriptor instead.
 func (*SetPrivateGymnastRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{21}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SetPrivateGymnastRequest) GetChampionship() string {
@@ -1465,7 +1606,7 @@ type SetPrivateGymnastResponse struct {
 
 func (x *SetPrivateGymnastResponse) Reset() {
 	*x = SetPrivateGymnastResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[22]
+	mi := &file_pb_scoring_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1618,7 @@ func (x *SetPrivateGymnastResponse) String() string {
 func (*SetPrivateGymnastResponse) ProtoMessage() {}
 
 func (x *SetPrivateGymnastResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[22]
+	mi := &file_pb_scoring_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1631,7 @@ func (x *SetPrivateGymnastResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPrivateGymnastResponse.ProtoReflect.Descriptor instead.
 func (*SetPrivateGymnastResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{22}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SetPrivateGymnastResponse) GetOk() bool {
@@ -1516,7 +1657,7 @@ type SetPublicAllGymnastsRequest struct {
 
 func (x *SetPublicAllGymnastsRequest) Reset() {
 	*x = SetPublicAllGymnastsRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[23]
+	mi := &file_pb_scoring_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1528,7 +1669,7 @@ func (x *SetPublicAllGymnastsRequest) String() string {
 func (*SetPublicAllGymnastsRequest) ProtoMessage() {}
 
 func (x *SetPublicAllGymnastsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[23]
+	mi := &file_pb_scoring_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1541,7 +1682,7 @@ func (x *SetPublicAllGymnastsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPublicAllGymnastsRequest.ProtoReflect.Descriptor instead.
 func (*SetPublicAllGymnastsRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{23}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SetPublicAllGymnastsRequest) GetChampionship() string {
@@ -1561,7 +1702,7 @@ type SetPublicAllGymnastsResponse struct {
 
 func (x *SetPublicAllGymnastsResponse) Reset() {
 	*x = SetPublicAllGymnastsResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[24]
+	mi := &file_pb_scoring_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1573,7 +1714,7 @@ func (x *SetPublicAllGymnastsResponse) String() string {
 func (*SetPublicAllGymnastsResponse) ProtoMessage() {}
 
 func (x *SetPublicAllGymnastsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[24]
+	mi := &file_pb_scoring_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1586,7 +1727,7 @@ func (x *SetPublicAllGymnastsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPublicAllGymnastsResponse.ProtoReflect.Descriptor instead.
 func (*SetPublicAllGymnastsResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{24}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SetPublicAllGymnastsResponse) GetOk() bool {
@@ -1613,7 +1754,7 @@ type GetPublicResultsRequest struct {
 
 func (x *GetPublicResultsRequest) Reset() {
 	*x = GetPublicResultsRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[25]
+	mi := &file_pb_scoring_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1625,7 +1766,7 @@ func (x *GetPublicResultsRequest) String() string {
 func (*GetPublicResultsRequest) ProtoMessage() {}
 
 func (x *GetPublicResultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[25]
+	mi := &file_pb_scoring_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1638,7 +1779,7 @@ func (x *GetPublicResultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicResultsRequest.ProtoReflect.Descriptor instead.
 func (*GetPublicResultsRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{25}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetPublicResultsRequest) GetChampionship() string {
@@ -1664,7 +1805,7 @@ type GetPublicResultsResponse struct {
 
 func (x *GetPublicResultsResponse) Reset() {
 	*x = GetPublicResultsResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[26]
+	mi := &file_pb_scoring_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1676,7 +1817,7 @@ func (x *GetPublicResultsResponse) String() string {
 func (*GetPublicResultsResponse) ProtoMessage() {}
 
 func (x *GetPublicResultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[26]
+	mi := &file_pb_scoring_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1689,7 +1830,7 @@ func (x *GetPublicResultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicResultsResponse.ProtoReflect.Descriptor instead.
 func (*GetPublicResultsResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{26}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetPublicResultsResponse) GetGymnasts() []*PublicScore {
@@ -1709,7 +1850,7 @@ type GetCategoryRankingRequest struct {
 
 func (x *GetCategoryRankingRequest) Reset() {
 	*x = GetCategoryRankingRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[27]
+	mi := &file_pb_scoring_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1721,7 +1862,7 @@ func (x *GetCategoryRankingRequest) String() string {
 func (*GetCategoryRankingRequest) ProtoMessage() {}
 
 func (x *GetCategoryRankingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[27]
+	mi := &file_pb_scoring_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1734,7 +1875,7 @@ func (x *GetCategoryRankingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCategoryRankingRequest.ProtoReflect.Descriptor instead.
 func (*GetCategoryRankingRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{27}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetCategoryRankingRequest) GetChampionship() string {
@@ -1760,7 +1901,7 @@ type GetCategoryRankingResponse struct {
 
 func (x *GetCategoryRankingResponse) Reset() {
 	*x = GetCategoryRankingResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[28]
+	mi := &file_pb_scoring_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1772,7 +1913,7 @@ func (x *GetCategoryRankingResponse) String() string {
 func (*GetCategoryRankingResponse) ProtoMessage() {}
 
 func (x *GetCategoryRankingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[28]
+	mi := &file_pb_scoring_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1785,7 +1926,7 @@ func (x *GetCategoryRankingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCategoryRankingResponse.ProtoReflect.Descriptor instead.
 func (*GetCategoryRankingResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{28}
+	return file_pb_scoring_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetCategoryRankingResponse) GetRanking() []*RankedGymnast {
@@ -1793,103 +1934,6 @@ func (x *GetCategoryRankingResponse) GetRanking() []*RankedGymnast {
 		return x.Ranking
 	}
 	return nil
-}
-
-// Health Check messages
-type HealthCheckRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HealthCheckRequest) Reset() {
-	*x = HealthCheckRequest{}
-	mi := &file_pb_scoring_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HealthCheckRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HealthCheckRequest) ProtoMessage() {}
-
-func (x *HealthCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HealthCheckRequest.ProtoReflect.Descriptor instead.
-func (*HealthCheckRequest) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{29}
-}
-
-type HealthCheckResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Service       string                 `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
-	Ready         bool                   `protobuf:"varint,3,opt,name=ready,proto3" json:"ready,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HealthCheckResponse) Reset() {
-	*x = HealthCheckResponse{}
-	mi := &file_pb_scoring_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HealthCheckResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HealthCheckResponse) ProtoMessage() {}
-
-func (x *HealthCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pb_scoring_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HealthCheckResponse.ProtoReflect.Descriptor instead.
-func (*HealthCheckResponse) Descriptor() ([]byte, []int) {
-	return file_pb_scoring_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *HealthCheckResponse) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *HealthCheckResponse) GetService() string {
-	if x != nil {
-		return x.Service
-	}
-	return ""
-}
-
-func (x *HealthCheckResponse) GetReady() bool {
-	if x != nil {
-		return x.Ready
-	}
-	return false
 }
 
 var File_pb_scoring_proto protoreflect.FileDescriptor
@@ -1905,7 +1949,17 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\x05order\x18\x04 \x01(\x05R\x05order\"_\n" +
 	"\rCategoryInput\x12\x1a\n" +
 	"\bcategory\x18\x01 \x01(\tR\bcategory\x122\n" +
-	"\bgymnasts\x18\x02 \x03(\v2\x16.scoring.GymnastDetailR\bgymnasts\"\xf3\x01\n" +
+	"\bgymnasts\x18\x02 \x03(\v2\x16.scoring.GymnastDetailR\bgymnasts\"H\n" +
+	"\x0eCategoryStatus\x12\x1a\n" +
+	"\bcategory\x18\x01 \x01(\tR\bcategory\x12\x1a\n" +
+	"\binserted\x18\x02 \x01(\x05R\binserted\"t\n" +
+	"\fScoreSummary\x12\x0e\n" +
+	"\x02db\x18\x01 \x01(\x01R\x02db\x12\x0e\n" +
+	"\x02da\x18\x02 \x01(\x01R\x02da\x12\f\n" +
+	"\x01a\x18\x03 \x03(\x01R\x01a\x12\f\n" +
+	"\x01e\x18\x04 \x03(\x01R\x01e\x12\x12\n" +
+	"\x04desc\x18\x05 \x01(\x01R\x04desc\x12\x14\n" +
+	"\x05total\x18\x06 \x01(\x01R\x05total\"\xe9\x01\n" +
 	"\x05Score\x12\x1f\n" +
 	"\vgymnast_rut\x18\x01 \x01(\tR\n" +
 	"gymnastRut\x12\x12\n" +
@@ -1915,11 +1969,11 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\x02db\x18\x05 \x01(\x01R\x02db\x12\x0e\n" +
 	"\x02da\x18\x06 \x01(\x01R\x02da\x12\f\n" +
 	"\x01a\x18\a \x03(\x01R\x01a\x12\f\n" +
-	"\x01e\x18\b \x03(\x01R\x01e\x12\x1c\n" +
-	"\tdescuento\x18\t \x01(\x01R\tdescuento\x12\x14\n" +
+	"\x01e\x18\b \x03(\x01R\x01e\x12\x12\n" +
+	"\x04desc\x18\t \x01(\x01R\x04desc\x12\x14\n" +
 	"\x05total\x18\n" +
 	" \x01(\x01R\x05total\x12\x1b\n" +
-	"\tis_public\x18\v \x01(\bR\bisPublic\"\xc0\x01\n" +
+	"\tis_public\x18\v \x01(\bR\bisPublic\"\xb6\x01\n" +
 	"\vPublicScore\x12\x1f\n" +
 	"\vgymnast_rut\x18\x01 \x01(\tR\n" +
 	"gymnastRut\x12\x12\n" +
@@ -1927,8 +1981,8 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\x04club\x18\x03 \x01(\tR\x04club\x12\x14\n" +
 	"\x05order\x18\x04 \x01(\x05R\x05order\x12\x0e\n" +
 	"\x02db\x18\x05 \x01(\x01R\x02db\x12\x0e\n" +
-	"\x02da\x18\x06 \x01(\x01R\x02da\x12\x1c\n" +
-	"\tdescuento\x18\a \x01(\x01R\tdescuento\x12\x14\n" +
+	"\x02da\x18\x06 \x01(\x01R\x02da\x12\x12\n" +
+	"\x04desc\x18\a \x01(\x01R\x04desc\x12\x14\n" +
 	"\x05total\x18\b \x01(\x01R\x05total\"i\n" +
 	"\rRankedGymnast\x12\x1a\n" +
 	"\bposition\x18\x01 \x01(\x05R\bposition\x12\x12\n" +
@@ -1940,19 +1994,22 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\x04date\x18\x02 \x01(\tR\x04date\x126\n" +
 	"\n" +
 	"categories\x18\x03 \x03(\v2\x16.scoring.CategoryInputR\n" +
-	"categories\"0\n" +
-	"\x1eInitializeChampionshipResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok\"\xa2\x01\n" +
+	"categories\"}\n" +
+	"\x1eInitializeChampionshipResponse\x12\"\n" +
+	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x127\n" +
+	"\n" +
+	"categories\x18\x02 \x03(\v2\x17.scoring.CategoryStatusR\n" +
+	"categories\"\xa2\x01\n" +
 	"\x11StoreScoreRequest\x12\"\n" +
 	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x1f\n" +
 	"\vgymnast_rut\x18\x03 \x01(\tR\n" +
 	"gymnastRut\x12\x12\n" +
 	"\x04role\x18\x04 \x01(\tR\x04role\x12\x18\n" +
-	"\apuntaje\x18\x05 \x01(\x01R\apuntaje\"Y\n" +
+	"\apuntaje\x18\x05 \x01(\x01R\apuntaje\"`\n" +
 	"\x12StoreScoreResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok\x123\n" +
-	"\rscore_summary\x18\x02 \x01(\v2\x0e.scoring.ScoreR\fscoreSummary\"\xb9\x01\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\x12:\n" +
+	"\rscore_summary\x18\x02 \x01(\v2\x15.scoring.ScoreSummaryR\fscoreSummary\"\xb9\x01\n" +
 	"\x12UpdateScoreRequest\x12\"\n" +
 	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x1f\n" +
@@ -1960,10 +2017,10 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"gymnastRut\x12\x12\n" +
 	"\x04role\x18\x04 \x01(\tR\x04role\x12\x14\n" +
 	"\x05index\x18\x05 \x01(\x05R\x05index\x12\x18\n" +
-	"\apuntaje\x18\x06 \x01(\x01R\apuntaje\"Z\n" +
+	"\apuntaje\x18\x06 \x01(\x01R\apuntaje\"a\n" +
 	"\x13UpdateScoreResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok\x123\n" +
-	"\rscore_summary\x18\x02 \x01(\v2\x0e.scoring.ScoreR\fscoreSummary\"X\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\x12:\n" +
+	"\rscore_summary\x18\x02 \x01(\v2\x15.scoring.ScoreSummaryR\fscoreSummary\"X\n" +
 	"\x16GetFinalResultsRequest\x12\"\n" +
 	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\"E\n" +
@@ -1971,7 +2028,7 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\bgymnasts\x18\x01 \x03(\v2\x0e.scoring.ScoreR\bgymnasts\"Z\n" +
 	"\x18GetGymnastDisplayRequest\x12\"\n" +
 	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x12\x1a\n" +
-	"\bcategory\x18\x02 \x01(\tR\bcategory\"\xd4\x01\n" +
+	"\bcategory\x18\x02 \x01(\tR\bcategory\"\xca\x01\n" +
 	"\x19GetGymnastDisplayResponse\x12\x1f\n" +
 	"\vgymnast_rut\x18\x01 \x01(\tR\n" +
 	"gymnastRut\x12\x12\n" +
@@ -1980,15 +2037,14 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\x02db\x18\x04 \x01(\x01R\x02db\x12\x0e\n" +
 	"\x02da\x18\x05 \x01(\x01R\x02da\x12\f\n" +
 	"\x01a\x18\x06 \x03(\x01R\x01a\x12\f\n" +
-	"\x01e\x18\a \x03(\x01R\x01e\x12\x1c\n" +
-	"\tdescuento\x18\b \x01(\x01R\tdescuento\x12\x14\n" +
-	"\x05total\x18\t \x01(\x01R\x05total\"\x91\x01\n" +
+	"\x01e\x18\a \x03(\x01R\x01e\x12\x12\n" +
+	"\x04desc\x18\b \x01(\x01R\x04desc\x12\x14\n" +
+	"\x05total\x18\t \x01(\x01R\x05total\"{\n" +
 	"\x18SetGymnastDisplayRequest\x12\"\n" +
 	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x1f\n" +
 	"\vgymnast_rut\x18\x03 \x01(\tR\n" +
-	"gymnastRut\x12\x14\n" +
-	"\x05banca\x18\x04 \x01(\x05R\x05banca\"+\n" +
+	"gymnastRut\"+\n" +
 	"\x19SetGymnastDisplayResponse\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\"/\n" +
 	"\x17GetActiveGymnastRequest\x12\x14\n" +
@@ -2031,14 +2087,8 @@ const file_pb_scoring_proto_rawDesc = "" +
 	"\fchampionship\x18\x01 \x01(\tR\fchampionship\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\"N\n" +
 	"\x1aGetCategoryRankingResponse\x120\n" +
-	"\aranking\x18\x01 \x03(\v2\x16.scoring.RankedGymnastR\aranking\"\x14\n" +
-	"\x12HealthCheckRequest\"]\n" +
-	"\x13HealthCheckResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\x12\x18\n" +
-	"\aservice\x18\x02 \x01(\tR\aservice\x12\x14\n" +
-	"\x05ready\x18\x03 \x01(\bR\x05ready2\x88\t\n" +
-	"\aScoring\x12H\n" +
-	"\vHealthCheck\x12\x1b.scoring.HealthCheckRequest\x1a\x1c.scoring.HealthCheckResponse\x12i\n" +
+	"\aranking\x18\x01 \x03(\v2\x16.scoring.RankedGymnastR\aranking2\xc5\b\n" +
+	"\x0eScoringService\x12i\n" +
 	"\x16InitializeChampionship\x12&.scoring.InitializeChampionshipRequest\x1a'.scoring.InitializeChampionshipResponse\x12E\n" +
 	"\n" +
 	"StoreScore\x12\x1a.scoring.StoreScoreRequest\x1a\x1b.scoring.StoreScoreResponse\x12H\n" +
@@ -2069,75 +2119,74 @@ var file_pb_scoring_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_pb_scoring_proto_goTypes = []any{
 	(*GymnastDetail)(nil),                  // 0: scoring.GymnastDetail
 	(*CategoryInput)(nil),                  // 1: scoring.CategoryInput
-	(*Score)(nil),                          // 2: scoring.Score
-	(*PublicScore)(nil),                    // 3: scoring.PublicScore
-	(*RankedGymnast)(nil),                  // 4: scoring.RankedGymnast
-	(*InitializeChampionshipRequest)(nil),  // 5: scoring.InitializeChampionshipRequest
-	(*InitializeChampionshipResponse)(nil), // 6: scoring.InitializeChampionshipResponse
-	(*StoreScoreRequest)(nil),              // 7: scoring.StoreScoreRequest
-	(*StoreScoreResponse)(nil),             // 8: scoring.StoreScoreResponse
-	(*UpdateScoreRequest)(nil),             // 9: scoring.UpdateScoreRequest
-	(*UpdateScoreResponse)(nil),            // 10: scoring.UpdateScoreResponse
-	(*GetFinalResultsRequest)(nil),         // 11: scoring.GetFinalResultsRequest
-	(*GetFinalResultsResponse)(nil),        // 12: scoring.GetFinalResultsResponse
-	(*GetGymnastDisplayRequest)(nil),       // 13: scoring.GetGymnastDisplayRequest
-	(*GetGymnastDisplayResponse)(nil),      // 14: scoring.GetGymnastDisplayResponse
-	(*SetGymnastDisplayRequest)(nil),       // 15: scoring.SetGymnastDisplayRequest
-	(*SetGymnastDisplayResponse)(nil),      // 16: scoring.SetGymnastDisplayResponse
-	(*GetActiveGymnastRequest)(nil),        // 17: scoring.GetActiveGymnastRequest
-	(*GetActiveGymnastResponse)(nil),       // 18: scoring.GetActiveGymnastResponse
-	(*SetPublicGymnastRequest)(nil),        // 19: scoring.SetPublicGymnastRequest
-	(*SetPublicGymnastResponse)(nil),       // 20: scoring.SetPublicGymnastResponse
-	(*SetPrivateGymnastRequest)(nil),       // 21: scoring.SetPrivateGymnastRequest
-	(*SetPrivateGymnastResponse)(nil),      // 22: scoring.SetPrivateGymnastResponse
-	(*SetPublicAllGymnastsRequest)(nil),    // 23: scoring.SetPublicAllGymnastsRequest
-	(*SetPublicAllGymnastsResponse)(nil),   // 24: scoring.SetPublicAllGymnastsResponse
-	(*GetPublicResultsRequest)(nil),        // 25: scoring.GetPublicResultsRequest
-	(*GetPublicResultsResponse)(nil),       // 26: scoring.GetPublicResultsResponse
-	(*GetCategoryRankingRequest)(nil),      // 27: scoring.GetCategoryRankingRequest
-	(*GetCategoryRankingResponse)(nil),     // 28: scoring.GetCategoryRankingResponse
-	(*HealthCheckRequest)(nil),             // 29: scoring.HealthCheckRequest
-	(*HealthCheckResponse)(nil),            // 30: scoring.HealthCheckResponse
+	(*CategoryStatus)(nil),                 // 2: scoring.CategoryStatus
+	(*ScoreSummary)(nil),                   // 3: scoring.ScoreSummary
+	(*Score)(nil),                          // 4: scoring.Score
+	(*PublicScore)(nil),                    // 5: scoring.PublicScore
+	(*RankedGymnast)(nil),                  // 6: scoring.RankedGymnast
+	(*InitializeChampionshipRequest)(nil),  // 7: scoring.InitializeChampionshipRequest
+	(*InitializeChampionshipResponse)(nil), // 8: scoring.InitializeChampionshipResponse
+	(*StoreScoreRequest)(nil),              // 9: scoring.StoreScoreRequest
+	(*StoreScoreResponse)(nil),             // 10: scoring.StoreScoreResponse
+	(*UpdateScoreRequest)(nil),             // 11: scoring.UpdateScoreRequest
+	(*UpdateScoreResponse)(nil),            // 12: scoring.UpdateScoreResponse
+	(*GetFinalResultsRequest)(nil),         // 13: scoring.GetFinalResultsRequest
+	(*GetFinalResultsResponse)(nil),        // 14: scoring.GetFinalResultsResponse
+	(*GetGymnastDisplayRequest)(nil),       // 15: scoring.GetGymnastDisplayRequest
+	(*GetGymnastDisplayResponse)(nil),      // 16: scoring.GetGymnastDisplayResponse
+	(*SetGymnastDisplayRequest)(nil),       // 17: scoring.SetGymnastDisplayRequest
+	(*SetGymnastDisplayResponse)(nil),      // 18: scoring.SetGymnastDisplayResponse
+	(*GetActiveGymnastRequest)(nil),        // 19: scoring.GetActiveGymnastRequest
+	(*GetActiveGymnastResponse)(nil),       // 20: scoring.GetActiveGymnastResponse
+	(*SetPublicGymnastRequest)(nil),        // 21: scoring.SetPublicGymnastRequest
+	(*SetPublicGymnastResponse)(nil),       // 22: scoring.SetPublicGymnastResponse
+	(*SetPrivateGymnastRequest)(nil),       // 23: scoring.SetPrivateGymnastRequest
+	(*SetPrivateGymnastResponse)(nil),      // 24: scoring.SetPrivateGymnastResponse
+	(*SetPublicAllGymnastsRequest)(nil),    // 25: scoring.SetPublicAllGymnastsRequest
+	(*SetPublicAllGymnastsResponse)(nil),   // 26: scoring.SetPublicAllGymnastsResponse
+	(*GetPublicResultsRequest)(nil),        // 27: scoring.GetPublicResultsRequest
+	(*GetPublicResultsResponse)(nil),       // 28: scoring.GetPublicResultsResponse
+	(*GetCategoryRankingRequest)(nil),      // 29: scoring.GetCategoryRankingRequest
+	(*GetCategoryRankingResponse)(nil),     // 30: scoring.GetCategoryRankingResponse
 }
 var file_pb_scoring_proto_depIdxs = []int32{
 	0,  // 0: scoring.CategoryInput.gymnasts:type_name -> scoring.GymnastDetail
 	1,  // 1: scoring.InitializeChampionshipRequest.categories:type_name -> scoring.CategoryInput
-	2,  // 2: scoring.StoreScoreResponse.score_summary:type_name -> scoring.Score
-	2,  // 3: scoring.UpdateScoreResponse.score_summary:type_name -> scoring.Score
-	2,  // 4: scoring.GetFinalResultsResponse.gymnasts:type_name -> scoring.Score
-	3,  // 5: scoring.GetPublicResultsResponse.gymnasts:type_name -> scoring.PublicScore
-	4,  // 6: scoring.GetCategoryRankingResponse.ranking:type_name -> scoring.RankedGymnast
-	29, // 7: scoring.Scoring.HealthCheck:input_type -> scoring.HealthCheckRequest
-	5,  // 8: scoring.Scoring.InitializeChampionship:input_type -> scoring.InitializeChampionshipRequest
-	7,  // 9: scoring.Scoring.StoreScore:input_type -> scoring.StoreScoreRequest
-	9,  // 10: scoring.Scoring.UpdateScore:input_type -> scoring.UpdateScoreRequest
-	11, // 11: scoring.Scoring.GetFinalResults:input_type -> scoring.GetFinalResultsRequest
-	13, // 12: scoring.Scoring.GetGymnastDisplay:input_type -> scoring.GetGymnastDisplayRequest
-	15, // 13: scoring.Scoring.SetGymnastDisplay:input_type -> scoring.SetGymnastDisplayRequest
-	17, // 14: scoring.Scoring.GetActiveGymnast:input_type -> scoring.GetActiveGymnastRequest
-	19, // 15: scoring.Scoring.SetPublicGymnast:input_type -> scoring.SetPublicGymnastRequest
-	21, // 16: scoring.Scoring.SetPrivateGymnast:input_type -> scoring.SetPrivateGymnastRequest
-	23, // 17: scoring.Scoring.SetPublicAllGymnasts:input_type -> scoring.SetPublicAllGymnastsRequest
-	25, // 18: scoring.Scoring.GetPublicResults:input_type -> scoring.GetPublicResultsRequest
-	27, // 19: scoring.Scoring.GetCategoryRanking:input_type -> scoring.GetCategoryRankingRequest
-	30, // 20: scoring.Scoring.HealthCheck:output_type -> scoring.HealthCheckResponse
-	6,  // 21: scoring.Scoring.InitializeChampionship:output_type -> scoring.InitializeChampionshipResponse
-	8,  // 22: scoring.Scoring.StoreScore:output_type -> scoring.StoreScoreResponse
-	10, // 23: scoring.Scoring.UpdateScore:output_type -> scoring.UpdateScoreResponse
-	12, // 24: scoring.Scoring.GetFinalResults:output_type -> scoring.GetFinalResultsResponse
-	14, // 25: scoring.Scoring.GetGymnastDisplay:output_type -> scoring.GetGymnastDisplayResponse
-	16, // 26: scoring.Scoring.SetGymnastDisplay:output_type -> scoring.SetGymnastDisplayResponse
-	18, // 27: scoring.Scoring.GetActiveGymnast:output_type -> scoring.GetActiveGymnastResponse
-	20, // 28: scoring.Scoring.SetPublicGymnast:output_type -> scoring.SetPublicGymnastResponse
-	22, // 29: scoring.Scoring.SetPrivateGymnast:output_type -> scoring.SetPrivateGymnastResponse
-	24, // 30: scoring.Scoring.SetPublicAllGymnasts:output_type -> scoring.SetPublicAllGymnastsResponse
-	26, // 31: scoring.Scoring.GetPublicResults:output_type -> scoring.GetPublicResultsResponse
-	28, // 32: scoring.Scoring.GetCategoryRanking:output_type -> scoring.GetCategoryRankingResponse
-	20, // [20:33] is the sub-list for method output_type
-	7,  // [7:20] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	2,  // 2: scoring.InitializeChampionshipResponse.categories:type_name -> scoring.CategoryStatus
+	3,  // 3: scoring.StoreScoreResponse.score_summary:type_name -> scoring.ScoreSummary
+	3,  // 4: scoring.UpdateScoreResponse.score_summary:type_name -> scoring.ScoreSummary
+	4,  // 5: scoring.GetFinalResultsResponse.gymnasts:type_name -> scoring.Score
+	5,  // 6: scoring.GetPublicResultsResponse.gymnasts:type_name -> scoring.PublicScore
+	6,  // 7: scoring.GetCategoryRankingResponse.ranking:type_name -> scoring.RankedGymnast
+	7,  // 8: scoring.ScoringService.InitializeChampionship:input_type -> scoring.InitializeChampionshipRequest
+	9,  // 9: scoring.ScoringService.StoreScore:input_type -> scoring.StoreScoreRequest
+	11, // 10: scoring.ScoringService.UpdateScore:input_type -> scoring.UpdateScoreRequest
+	13, // 11: scoring.ScoringService.GetFinalResults:input_type -> scoring.GetFinalResultsRequest
+	15, // 12: scoring.ScoringService.GetGymnastDisplay:input_type -> scoring.GetGymnastDisplayRequest
+	17, // 13: scoring.ScoringService.SetGymnastDisplay:input_type -> scoring.SetGymnastDisplayRequest
+	19, // 14: scoring.ScoringService.GetActiveGymnast:input_type -> scoring.GetActiveGymnastRequest
+	21, // 15: scoring.ScoringService.SetPublicGymnast:input_type -> scoring.SetPublicGymnastRequest
+	23, // 16: scoring.ScoringService.SetPrivateGymnast:input_type -> scoring.SetPrivateGymnastRequest
+	25, // 17: scoring.ScoringService.SetPublicAllGymnasts:input_type -> scoring.SetPublicAllGymnastsRequest
+	27, // 18: scoring.ScoringService.GetPublicResults:input_type -> scoring.GetPublicResultsRequest
+	29, // 19: scoring.ScoringService.GetCategoryRanking:input_type -> scoring.GetCategoryRankingRequest
+	8,  // 20: scoring.ScoringService.InitializeChampionship:output_type -> scoring.InitializeChampionshipResponse
+	10, // 21: scoring.ScoringService.StoreScore:output_type -> scoring.StoreScoreResponse
+	12, // 22: scoring.ScoringService.UpdateScore:output_type -> scoring.UpdateScoreResponse
+	14, // 23: scoring.ScoringService.GetFinalResults:output_type -> scoring.GetFinalResultsResponse
+	16, // 24: scoring.ScoringService.GetGymnastDisplay:output_type -> scoring.GetGymnastDisplayResponse
+	18, // 25: scoring.ScoringService.SetGymnastDisplay:output_type -> scoring.SetGymnastDisplayResponse
+	20, // 26: scoring.ScoringService.GetActiveGymnast:output_type -> scoring.GetActiveGymnastResponse
+	22, // 27: scoring.ScoringService.SetPublicGymnast:output_type -> scoring.SetPublicGymnastResponse
+	24, // 28: scoring.ScoringService.SetPrivateGymnast:output_type -> scoring.SetPrivateGymnastResponse
+	26, // 29: scoring.ScoringService.SetPublicAllGymnasts:output_type -> scoring.SetPublicAllGymnastsResponse
+	28, // 30: scoring.ScoringService.GetPublicResults:output_type -> scoring.GetPublicResultsResponse
+	30, // 31: scoring.ScoringService.GetCategoryRanking:output_type -> scoring.GetCategoryRankingResponse
+	20, // [20:32] is the sub-list for method output_type
+	8,  // [8:20] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_pb_scoring_proto_init() }
