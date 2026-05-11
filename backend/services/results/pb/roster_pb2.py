@@ -24,27 +24,27 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0fpb/roster.proto\x12\x06roster\"M\n\x0bGymnastInfo\x12\x13\n\x0bgymnast_rut\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x0c\n\x04\x63lub\x18\x03 \x01(\t\x12\r\n\x05order\x18\x04 \x01(\x05\"I\n\x1cGetGymnastsByCategoryRequest\x12\x17\n\x0f\x63hampionship_id\x18\x01 \x01(\t\x12\x10\n\x08\x63\x61tegory\x18\x02 \x01(\t\"F\n\x1dGetGymnastsByCategoryResponse\x12%\n\x08gymnasts\x18\x01 \x03(\x0b\x32\x13.roster.GymnastInfo\"=\n\"GetCategoriesByChampionshipRequest\x12\x17\n\x0f\x63hampionship_id\x18\x01 \x01(\t\"9\n#GetCategoriesByChampionshipResponse\x12\x12\n\ncategories\x18\x01 \x03(\t\"\x1e\n\x1cGetActiveChampionshipRequest\"T\n\x1dGetActiveChampionshipResponse\x12\x17\n\x0f\x63hampionship_id\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x0c\n\x04\x64\x61te\x18\x03 \x01(\t2\xd3\x02\n\rRosterService\x12\x64\n\x15GetGymnastsByCategory\x12$.roster.GetGymnastsByCategoryRequest\x1a%.roster.GetGymnastsByCategoryResponse\x12v\n\x1bGetCategoriesByChampionship\x12*.roster.GetCategoriesByChampionshipRequest\x1a+.roster.GetCategoriesByChampionshipResponse\x12\x64\n\x15GetActiveChampionship\x12$.roster.GetActiveChampionshipRequest\x1a%.roster.GetActiveChampionshipResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0fpb/roster.proto\x12\x06roster\"I\n\x07Gymnast\x12\x13\n\x0bgymnast_rut\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x0c\n\x04\x63lub\x18\x03 \x01(\t\x12\r\n\x05order\x18\x04 \x01(\x05\"I\n\x1cGetGymnastsByCategoryRequest\x12\x17\n\x0f\x63hampionship_id\x18\x01 \x01(\t\x12\x10\n\x08\x63\x61tegory\x18\x02 \x01(\t\"B\n\x1dGetGymnastsByCategoryResponse\x12!\n\x08gymnasts\x18\x01 \x03(\x0b\x32\x0f.roster.Gymnast\"=\n\"GetCategoriesByChampionshipRequest\x12\x17\n\x0f\x63hampionship_id\x18\x01 \x01(\t\"9\n#GetCategoriesByChampionshipResponse\x12\x12\n\ncategories\x18\x01 \x03(\t\"\x1e\n\x1cGetActiveChampionshipRequest\"T\n\x1dGetActiveChampionshipResponse\x12\x17\n\x0f\x63hampionship_id\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x0c\n\x04\x64\x61te\x18\x03 \x01(\t2\xd3\x02\n\rRosterService\x12\x64\n\x15GetGymnastsByCategory\x12$.roster.GetGymnastsByCategoryRequest\x1a%.roster.GetGymnastsByCategoryResponse\x12v\n\x1bGetCategoriesByChampionship\x12*.roster.GetCategoriesByChampionshipRequest\x1a+.roster.GetCategoriesByChampionshipResponse\x12\x64\n\x15GetActiveChampionship\x12$.roster.GetActiveChampionshipRequest\x1a%.roster.GetActiveChampionshipResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'pb.roster_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_GYMNASTINFO']._serialized_start=27
-  _globals['_GYMNASTINFO']._serialized_end=104
-  _globals['_GETGYMNASTSBYCATEGORYREQUEST']._serialized_start=106
-  _globals['_GETGYMNASTSBYCATEGORYREQUEST']._serialized_end=179
-  _globals['_GETGYMNASTSBYCATEGORYRESPONSE']._serialized_start=181
-  _globals['_GETGYMNASTSBYCATEGORYRESPONSE']._serialized_end=251
-  _globals['_GETCATEGORIESBYCHAMPIONSHIPREQUEST']._serialized_start=253
-  _globals['_GETCATEGORIESBYCHAMPIONSHIPREQUEST']._serialized_end=314
-  _globals['_GETCATEGORIESBYCHAMPIONSHIPRESPONSE']._serialized_start=316
-  _globals['_GETCATEGORIESBYCHAMPIONSHIPRESPONSE']._serialized_end=373
-  _globals['_GETACTIVECHAMPIONSHIPREQUEST']._serialized_start=375
-  _globals['_GETACTIVECHAMPIONSHIPREQUEST']._serialized_end=405
-  _globals['_GETACTIVECHAMPIONSHIPRESPONSE']._serialized_start=407
-  _globals['_GETACTIVECHAMPIONSHIPRESPONSE']._serialized_end=491
-  _globals['_ROSTERSERVICE']._serialized_start=494
-  _globals['_ROSTERSERVICE']._serialized_end=833
+  _globals['_GYMNAST']._serialized_start=27
+  _globals['_GYMNAST']._serialized_end=100
+  _globals['_GETGYMNASTSBYCATEGORYREQUEST']._serialized_start=102
+  _globals['_GETGYMNASTSBYCATEGORYREQUEST']._serialized_end=175
+  _globals['_GETGYMNASTSBYCATEGORYRESPONSE']._serialized_start=177
+  _globals['_GETGYMNASTSBYCATEGORYRESPONSE']._serialized_end=243
+  _globals['_GETCATEGORIESBYCHAMPIONSHIPREQUEST']._serialized_start=245
+  _globals['_GETCATEGORIESBYCHAMPIONSHIPREQUEST']._serialized_end=306
+  _globals['_GETCATEGORIESBYCHAMPIONSHIPRESPONSE']._serialized_start=308
+  _globals['_GETCATEGORIESBYCHAMPIONSHIPRESPONSE']._serialized_end=365
+  _globals['_GETACTIVECHAMPIONSHIPREQUEST']._serialized_start=367
+  _globals['_GETACTIVECHAMPIONSHIPREQUEST']._serialized_end=397
+  _globals['_GETACTIVECHAMPIONSHIPRESPONSE']._serialized_start=399
+  _globals['_GETACTIVECHAMPIONSHIPRESPONSE']._serialized_end=483
+  _globals['_ROSTERSERVICE']._serialized_start=486
+  _globals['_ROSTERSERVICE']._serialized_end=825
 # @@protoc_insertion_point(module_scope)

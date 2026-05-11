@@ -19,28 +19,24 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Scoring_HealthCheck_FullMethodName            = "/scoring.Scoring/HealthCheck"
-	Scoring_InitializeChampionship_FullMethodName = "/scoring.Scoring/InitializeChampionship"
-	Scoring_StoreScore_FullMethodName             = "/scoring.Scoring/StoreScore"
-	Scoring_UpdateScore_FullMethodName            = "/scoring.Scoring/UpdateScore"
-	Scoring_GetFinalResults_FullMethodName        = "/scoring.Scoring/GetFinalResults"
-	Scoring_GetGymnastDisplay_FullMethodName      = "/scoring.Scoring/GetGymnastDisplay"
-	Scoring_SetGymnastDisplay_FullMethodName      = "/scoring.Scoring/SetGymnastDisplay"
-	Scoring_GetActiveGymnast_FullMethodName       = "/scoring.Scoring/GetActiveGymnast"
-	Scoring_SetPublicGymnast_FullMethodName       = "/scoring.Scoring/SetPublicGymnast"
-	Scoring_SetPrivateGymnast_FullMethodName      = "/scoring.Scoring/SetPrivateGymnast"
-	Scoring_SetPublicAllGymnasts_FullMethodName   = "/scoring.Scoring/SetPublicAllGymnasts"
-	Scoring_GetPublicResults_FullMethodName       = "/scoring.Scoring/GetPublicResults"
-	Scoring_GetCategoryRanking_FullMethodName     = "/scoring.Scoring/GetCategoryRanking"
+	ScoringService_InitializeChampionship_FullMethodName = "/scoring.ScoringService/InitializeChampionship"
+	ScoringService_StoreScore_FullMethodName             = "/scoring.ScoringService/StoreScore"
+	ScoringService_UpdateScore_FullMethodName            = "/scoring.ScoringService/UpdateScore"
+	ScoringService_GetFinalResults_FullMethodName        = "/scoring.ScoringService/GetFinalResults"
+	ScoringService_GetGymnastDisplay_FullMethodName      = "/scoring.ScoringService/GetGymnastDisplay"
+	ScoringService_SetGymnastDisplay_FullMethodName      = "/scoring.ScoringService/SetGymnastDisplay"
+	ScoringService_GetActiveGymnast_FullMethodName       = "/scoring.ScoringService/GetActiveGymnast"
+	ScoringService_SetPublicGymnast_FullMethodName       = "/scoring.ScoringService/SetPublicGymnast"
+	ScoringService_SetPrivateGymnast_FullMethodName      = "/scoring.ScoringService/SetPrivateGymnast"
+	ScoringService_SetPublicAllGymnasts_FullMethodName   = "/scoring.ScoringService/SetPublicAllGymnasts"
+	ScoringService_GetPublicResults_FullMethodName       = "/scoring.ScoringService/GetPublicResults"
+	ScoringService_GetCategoryRanking_FullMethodName     = "/scoring.ScoringService/GetCategoryRanking"
 )
 
-// ScoringClient is the client API for Scoring service.
+// ScoringServiceClient is the client API for ScoringService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-//
-// Service definition
-type ScoringClient interface {
-	HealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error)
+type ScoringServiceClient interface {
 	InitializeChampionship(ctx context.Context, in *InitializeChampionshipRequest, opts ...grpc.CallOption) (*InitializeChampionshipResponse, error)
 	StoreScore(ctx context.Context, in *StoreScoreRequest, opts ...grpc.CallOption) (*StoreScoreResponse, error)
 	UpdateScore(ctx context.Context, in *UpdateScoreRequest, opts ...grpc.CallOption) (*UpdateScoreResponse, error)
@@ -55,151 +51,138 @@ type ScoringClient interface {
 	GetCategoryRanking(ctx context.Context, in *GetCategoryRankingRequest, opts ...grpc.CallOption) (*GetCategoryRankingResponse, error)
 }
 
-type scoringClient struct {
+type scoringServiceClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewScoringClient(cc grpc.ClientConnInterface) ScoringClient {
-	return &scoringClient{cc}
+func NewScoringServiceClient(cc grpc.ClientConnInterface) ScoringServiceClient {
+	return &scoringServiceClient{cc}
 }
 
-func (c *scoringClient) HealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(HealthCheckResponse)
-	err := c.cc.Invoke(ctx, Scoring_HealthCheck_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *scoringClient) InitializeChampionship(ctx context.Context, in *InitializeChampionshipRequest, opts ...grpc.CallOption) (*InitializeChampionshipResponse, error) {
+func (c *scoringServiceClient) InitializeChampionship(ctx context.Context, in *InitializeChampionshipRequest, opts ...grpc.CallOption) (*InitializeChampionshipResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(InitializeChampionshipResponse)
-	err := c.cc.Invoke(ctx, Scoring_InitializeChampionship_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_InitializeChampionship_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) StoreScore(ctx context.Context, in *StoreScoreRequest, opts ...grpc.CallOption) (*StoreScoreResponse, error) {
+func (c *scoringServiceClient) StoreScore(ctx context.Context, in *StoreScoreRequest, opts ...grpc.CallOption) (*StoreScoreResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StoreScoreResponse)
-	err := c.cc.Invoke(ctx, Scoring_StoreScore_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_StoreScore_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) UpdateScore(ctx context.Context, in *UpdateScoreRequest, opts ...grpc.CallOption) (*UpdateScoreResponse, error) {
+func (c *scoringServiceClient) UpdateScore(ctx context.Context, in *UpdateScoreRequest, opts ...grpc.CallOption) (*UpdateScoreResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpdateScoreResponse)
-	err := c.cc.Invoke(ctx, Scoring_UpdateScore_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_UpdateScore_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) GetFinalResults(ctx context.Context, in *GetFinalResultsRequest, opts ...grpc.CallOption) (*GetFinalResultsResponse, error) {
+func (c *scoringServiceClient) GetFinalResults(ctx context.Context, in *GetFinalResultsRequest, opts ...grpc.CallOption) (*GetFinalResultsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetFinalResultsResponse)
-	err := c.cc.Invoke(ctx, Scoring_GetFinalResults_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_GetFinalResults_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) GetGymnastDisplay(ctx context.Context, in *GetGymnastDisplayRequest, opts ...grpc.CallOption) (*GetGymnastDisplayResponse, error) {
+func (c *scoringServiceClient) GetGymnastDisplay(ctx context.Context, in *GetGymnastDisplayRequest, opts ...grpc.CallOption) (*GetGymnastDisplayResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetGymnastDisplayResponse)
-	err := c.cc.Invoke(ctx, Scoring_GetGymnastDisplay_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_GetGymnastDisplay_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) SetGymnastDisplay(ctx context.Context, in *SetGymnastDisplayRequest, opts ...grpc.CallOption) (*SetGymnastDisplayResponse, error) {
+func (c *scoringServiceClient) SetGymnastDisplay(ctx context.Context, in *SetGymnastDisplayRequest, opts ...grpc.CallOption) (*SetGymnastDisplayResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetGymnastDisplayResponse)
-	err := c.cc.Invoke(ctx, Scoring_SetGymnastDisplay_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_SetGymnastDisplay_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) GetActiveGymnast(ctx context.Context, in *GetActiveGymnastRequest, opts ...grpc.CallOption) (*GetActiveGymnastResponse, error) {
+func (c *scoringServiceClient) GetActiveGymnast(ctx context.Context, in *GetActiveGymnastRequest, opts ...grpc.CallOption) (*GetActiveGymnastResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetActiveGymnastResponse)
-	err := c.cc.Invoke(ctx, Scoring_GetActiveGymnast_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_GetActiveGymnast_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) SetPublicGymnast(ctx context.Context, in *SetPublicGymnastRequest, opts ...grpc.CallOption) (*SetPublicGymnastResponse, error) {
+func (c *scoringServiceClient) SetPublicGymnast(ctx context.Context, in *SetPublicGymnastRequest, opts ...grpc.CallOption) (*SetPublicGymnastResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetPublicGymnastResponse)
-	err := c.cc.Invoke(ctx, Scoring_SetPublicGymnast_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_SetPublicGymnast_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) SetPrivateGymnast(ctx context.Context, in *SetPrivateGymnastRequest, opts ...grpc.CallOption) (*SetPrivateGymnastResponse, error) {
+func (c *scoringServiceClient) SetPrivateGymnast(ctx context.Context, in *SetPrivateGymnastRequest, opts ...grpc.CallOption) (*SetPrivateGymnastResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetPrivateGymnastResponse)
-	err := c.cc.Invoke(ctx, Scoring_SetPrivateGymnast_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_SetPrivateGymnast_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) SetPublicAllGymnasts(ctx context.Context, in *SetPublicAllGymnastsRequest, opts ...grpc.CallOption) (*SetPublicAllGymnastsResponse, error) {
+func (c *scoringServiceClient) SetPublicAllGymnasts(ctx context.Context, in *SetPublicAllGymnastsRequest, opts ...grpc.CallOption) (*SetPublicAllGymnastsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetPublicAllGymnastsResponse)
-	err := c.cc.Invoke(ctx, Scoring_SetPublicAllGymnasts_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_SetPublicAllGymnasts_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) GetPublicResults(ctx context.Context, in *GetPublicResultsRequest, opts ...grpc.CallOption) (*GetPublicResultsResponse, error) {
+func (c *scoringServiceClient) GetPublicResults(ctx context.Context, in *GetPublicResultsRequest, opts ...grpc.CallOption) (*GetPublicResultsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetPublicResultsResponse)
-	err := c.cc.Invoke(ctx, Scoring_GetPublicResults_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_GetPublicResults_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *scoringClient) GetCategoryRanking(ctx context.Context, in *GetCategoryRankingRequest, opts ...grpc.CallOption) (*GetCategoryRankingResponse, error) {
+func (c *scoringServiceClient) GetCategoryRanking(ctx context.Context, in *GetCategoryRankingRequest, opts ...grpc.CallOption) (*GetCategoryRankingResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetCategoryRankingResponse)
-	err := c.cc.Invoke(ctx, Scoring_GetCategoryRanking_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ScoringService_GetCategoryRanking_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ScoringServer is the server API for Scoring service.
-// All implementations must embed UnimplementedScoringServer
+// ScoringServiceServer is the server API for ScoringService service.
+// All implementations must embed UnimplementedScoringServiceServer
 // for forward compatibility.
-//
-// Service definition
-type ScoringServer interface {
-	HealthCheck(context.Context, *HealthCheckRequest) (*HealthCheckResponse, error)
+type ScoringServiceServer interface {
 	InitializeChampionship(context.Context, *InitializeChampionshipRequest) (*InitializeChampionshipResponse, error)
 	StoreScore(context.Context, *StoreScoreRequest) (*StoreScoreResponse, error)
 	UpdateScore(context.Context, *UpdateScoreRequest) (*UpdateScoreResponse, error)
@@ -212,368 +195,343 @@ type ScoringServer interface {
 	SetPublicAllGymnasts(context.Context, *SetPublicAllGymnastsRequest) (*SetPublicAllGymnastsResponse, error)
 	GetPublicResults(context.Context, *GetPublicResultsRequest) (*GetPublicResultsResponse, error)
 	GetCategoryRanking(context.Context, *GetCategoryRankingRequest) (*GetCategoryRankingResponse, error)
-	mustEmbedUnimplementedScoringServer()
+	mustEmbedUnimplementedScoringServiceServer()
 }
 
-// UnimplementedScoringServer must be embedded to have
+// UnimplementedScoringServiceServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedScoringServer struct{}
+type UnimplementedScoringServiceServer struct{}
 
-func (UnimplementedScoringServer) HealthCheck(context.Context, *HealthCheckRequest) (*HealthCheckResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method HealthCheck not implemented")
-}
-func (UnimplementedScoringServer) InitializeChampionship(context.Context, *InitializeChampionshipRequest) (*InitializeChampionshipResponse, error) {
+func (UnimplementedScoringServiceServer) InitializeChampionship(context.Context, *InitializeChampionshipRequest) (*InitializeChampionshipResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method InitializeChampionship not implemented")
 }
-func (UnimplementedScoringServer) StoreScore(context.Context, *StoreScoreRequest) (*StoreScoreResponse, error) {
+func (UnimplementedScoringServiceServer) StoreScore(context.Context, *StoreScoreRequest) (*StoreScoreResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StoreScore not implemented")
 }
-func (UnimplementedScoringServer) UpdateScore(context.Context, *UpdateScoreRequest) (*UpdateScoreResponse, error) {
+func (UnimplementedScoringServiceServer) UpdateScore(context.Context, *UpdateScoreRequest) (*UpdateScoreResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateScore not implemented")
 }
-func (UnimplementedScoringServer) GetFinalResults(context.Context, *GetFinalResultsRequest) (*GetFinalResultsResponse, error) {
+func (UnimplementedScoringServiceServer) GetFinalResults(context.Context, *GetFinalResultsRequest) (*GetFinalResultsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetFinalResults not implemented")
 }
-func (UnimplementedScoringServer) GetGymnastDisplay(context.Context, *GetGymnastDisplayRequest) (*GetGymnastDisplayResponse, error) {
+func (UnimplementedScoringServiceServer) GetGymnastDisplay(context.Context, *GetGymnastDisplayRequest) (*GetGymnastDisplayResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetGymnastDisplay not implemented")
 }
-func (UnimplementedScoringServer) SetGymnastDisplay(context.Context, *SetGymnastDisplayRequest) (*SetGymnastDisplayResponse, error) {
+func (UnimplementedScoringServiceServer) SetGymnastDisplay(context.Context, *SetGymnastDisplayRequest) (*SetGymnastDisplayResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetGymnastDisplay not implemented")
 }
-func (UnimplementedScoringServer) GetActiveGymnast(context.Context, *GetActiveGymnastRequest) (*GetActiveGymnastResponse, error) {
+func (UnimplementedScoringServiceServer) GetActiveGymnast(context.Context, *GetActiveGymnastRequest) (*GetActiveGymnastResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetActiveGymnast not implemented")
 }
-func (UnimplementedScoringServer) SetPublicGymnast(context.Context, *SetPublicGymnastRequest) (*SetPublicGymnastResponse, error) {
+func (UnimplementedScoringServiceServer) SetPublicGymnast(context.Context, *SetPublicGymnastRequest) (*SetPublicGymnastResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetPublicGymnast not implemented")
 }
-func (UnimplementedScoringServer) SetPrivateGymnast(context.Context, *SetPrivateGymnastRequest) (*SetPrivateGymnastResponse, error) {
+func (UnimplementedScoringServiceServer) SetPrivateGymnast(context.Context, *SetPrivateGymnastRequest) (*SetPrivateGymnastResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetPrivateGymnast not implemented")
 }
-func (UnimplementedScoringServer) SetPublicAllGymnasts(context.Context, *SetPublicAllGymnastsRequest) (*SetPublicAllGymnastsResponse, error) {
+func (UnimplementedScoringServiceServer) SetPublicAllGymnasts(context.Context, *SetPublicAllGymnastsRequest) (*SetPublicAllGymnastsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetPublicAllGymnasts not implemented")
 }
-func (UnimplementedScoringServer) GetPublicResults(context.Context, *GetPublicResultsRequest) (*GetPublicResultsResponse, error) {
+func (UnimplementedScoringServiceServer) GetPublicResults(context.Context, *GetPublicResultsRequest) (*GetPublicResultsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPublicResults not implemented")
 }
-func (UnimplementedScoringServer) GetCategoryRanking(context.Context, *GetCategoryRankingRequest) (*GetCategoryRankingResponse, error) {
+func (UnimplementedScoringServiceServer) GetCategoryRanking(context.Context, *GetCategoryRankingRequest) (*GetCategoryRankingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetCategoryRanking not implemented")
 }
-func (UnimplementedScoringServer) mustEmbedUnimplementedScoringServer() {}
-func (UnimplementedScoringServer) testEmbeddedByValue()                 {}
+func (UnimplementedScoringServiceServer) mustEmbedUnimplementedScoringServiceServer() {}
+func (UnimplementedScoringServiceServer) testEmbeddedByValue()                        {}
 
-// UnsafeScoringServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to ScoringServer will
+// UnsafeScoringServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ScoringServiceServer will
 // result in compilation errors.
-type UnsafeScoringServer interface {
-	mustEmbedUnimplementedScoringServer()
+type UnsafeScoringServiceServer interface {
+	mustEmbedUnimplementedScoringServiceServer()
 }
 
-func RegisterScoringServer(s grpc.ServiceRegistrar, srv ScoringServer) {
-	// If the following call panics, it indicates UnimplementedScoringServer was
+func RegisterScoringServiceServer(s grpc.ServiceRegistrar, srv ScoringServiceServer) {
+	// If the following call panics, it indicates UnimplementedScoringServiceServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&Scoring_ServiceDesc, srv)
+	s.RegisterService(&ScoringService_ServiceDesc, srv)
 }
 
-func _Scoring_HealthCheck_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(HealthCheckRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ScoringServer).HealthCheck(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Scoring_HealthCheck_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).HealthCheck(ctx, req.(*HealthCheckRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _Scoring_InitializeChampionship_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_InitializeChampionship_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(InitializeChampionshipRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).InitializeChampionship(ctx, in)
+		return srv.(ScoringServiceServer).InitializeChampionship(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_InitializeChampionship_FullMethodName,
+		FullMethod: ScoringService_InitializeChampionship_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).InitializeChampionship(ctx, req.(*InitializeChampionshipRequest))
+		return srv.(ScoringServiceServer).InitializeChampionship(ctx, req.(*InitializeChampionshipRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_StoreScore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_StoreScore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(StoreScoreRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).StoreScore(ctx, in)
+		return srv.(ScoringServiceServer).StoreScore(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_StoreScore_FullMethodName,
+		FullMethod: ScoringService_StoreScore_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).StoreScore(ctx, req.(*StoreScoreRequest))
+		return srv.(ScoringServiceServer).StoreScore(ctx, req.(*StoreScoreRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_UpdateScore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_UpdateScore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpdateScoreRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).UpdateScore(ctx, in)
+		return srv.(ScoringServiceServer).UpdateScore(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_UpdateScore_FullMethodName,
+		FullMethod: ScoringService_UpdateScore_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).UpdateScore(ctx, req.(*UpdateScoreRequest))
+		return srv.(ScoringServiceServer).UpdateScore(ctx, req.(*UpdateScoreRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_GetFinalResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_GetFinalResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetFinalResultsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).GetFinalResults(ctx, in)
+		return srv.(ScoringServiceServer).GetFinalResults(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_GetFinalResults_FullMethodName,
+		FullMethod: ScoringService_GetFinalResults_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).GetFinalResults(ctx, req.(*GetFinalResultsRequest))
+		return srv.(ScoringServiceServer).GetFinalResults(ctx, req.(*GetFinalResultsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_GetGymnastDisplay_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_GetGymnastDisplay_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetGymnastDisplayRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).GetGymnastDisplay(ctx, in)
+		return srv.(ScoringServiceServer).GetGymnastDisplay(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_GetGymnastDisplay_FullMethodName,
+		FullMethod: ScoringService_GetGymnastDisplay_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).GetGymnastDisplay(ctx, req.(*GetGymnastDisplayRequest))
+		return srv.(ScoringServiceServer).GetGymnastDisplay(ctx, req.(*GetGymnastDisplayRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_SetGymnastDisplay_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_SetGymnastDisplay_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetGymnastDisplayRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).SetGymnastDisplay(ctx, in)
+		return srv.(ScoringServiceServer).SetGymnastDisplay(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_SetGymnastDisplay_FullMethodName,
+		FullMethod: ScoringService_SetGymnastDisplay_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).SetGymnastDisplay(ctx, req.(*SetGymnastDisplayRequest))
+		return srv.(ScoringServiceServer).SetGymnastDisplay(ctx, req.(*SetGymnastDisplayRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_GetActiveGymnast_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_GetActiveGymnast_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetActiveGymnastRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).GetActiveGymnast(ctx, in)
+		return srv.(ScoringServiceServer).GetActiveGymnast(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_GetActiveGymnast_FullMethodName,
+		FullMethod: ScoringService_GetActiveGymnast_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).GetActiveGymnast(ctx, req.(*GetActiveGymnastRequest))
+		return srv.(ScoringServiceServer).GetActiveGymnast(ctx, req.(*GetActiveGymnastRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_SetPublicGymnast_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_SetPublicGymnast_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetPublicGymnastRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).SetPublicGymnast(ctx, in)
+		return srv.(ScoringServiceServer).SetPublicGymnast(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_SetPublicGymnast_FullMethodName,
+		FullMethod: ScoringService_SetPublicGymnast_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).SetPublicGymnast(ctx, req.(*SetPublicGymnastRequest))
+		return srv.(ScoringServiceServer).SetPublicGymnast(ctx, req.(*SetPublicGymnastRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_SetPrivateGymnast_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_SetPrivateGymnast_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetPrivateGymnastRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).SetPrivateGymnast(ctx, in)
+		return srv.(ScoringServiceServer).SetPrivateGymnast(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_SetPrivateGymnast_FullMethodName,
+		FullMethod: ScoringService_SetPrivateGymnast_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).SetPrivateGymnast(ctx, req.(*SetPrivateGymnastRequest))
+		return srv.(ScoringServiceServer).SetPrivateGymnast(ctx, req.(*SetPrivateGymnastRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_SetPublicAllGymnasts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_SetPublicAllGymnasts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetPublicAllGymnastsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).SetPublicAllGymnasts(ctx, in)
+		return srv.(ScoringServiceServer).SetPublicAllGymnasts(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_SetPublicAllGymnasts_FullMethodName,
+		FullMethod: ScoringService_SetPublicAllGymnasts_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).SetPublicAllGymnasts(ctx, req.(*SetPublicAllGymnastsRequest))
+		return srv.(ScoringServiceServer).SetPublicAllGymnasts(ctx, req.(*SetPublicAllGymnastsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_GetPublicResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_GetPublicResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetPublicResultsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).GetPublicResults(ctx, in)
+		return srv.(ScoringServiceServer).GetPublicResults(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_GetPublicResults_FullMethodName,
+		FullMethod: ScoringService_GetPublicResults_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).GetPublicResults(ctx, req.(*GetPublicResultsRequest))
+		return srv.(ScoringServiceServer).GetPublicResults(ctx, req.(*GetPublicResultsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Scoring_GetCategoryRanking_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ScoringService_GetCategoryRanking_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetCategoryRankingRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ScoringServer).GetCategoryRanking(ctx, in)
+		return srv.(ScoringServiceServer).GetCategoryRanking(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Scoring_GetCategoryRanking_FullMethodName,
+		FullMethod: ScoringService_GetCategoryRanking_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ScoringServer).GetCategoryRanking(ctx, req.(*GetCategoryRankingRequest))
+		return srv.(ScoringServiceServer).GetCategoryRanking(ctx, req.(*GetCategoryRankingRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// Scoring_ServiceDesc is the grpc.ServiceDesc for Scoring service.
+// ScoringService_ServiceDesc is the grpc.ServiceDesc for ScoringService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var Scoring_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "scoring.Scoring",
-	HandlerType: (*ScoringServer)(nil),
+var ScoringService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "scoring.ScoringService",
+	HandlerType: (*ScoringServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "HealthCheck",
-			Handler:    _Scoring_HealthCheck_Handler,
-		},
-		{
 			MethodName: "InitializeChampionship",
-			Handler:    _Scoring_InitializeChampionship_Handler,
+			Handler:    _ScoringService_InitializeChampionship_Handler,
 		},
 		{
 			MethodName: "StoreScore",
-			Handler:    _Scoring_StoreScore_Handler,
+			Handler:    _ScoringService_StoreScore_Handler,
 		},
 		{
 			MethodName: "UpdateScore",
-			Handler:    _Scoring_UpdateScore_Handler,
+			Handler:    _ScoringService_UpdateScore_Handler,
 		},
 		{
 			MethodName: "GetFinalResults",
-			Handler:    _Scoring_GetFinalResults_Handler,
+			Handler:    _ScoringService_GetFinalResults_Handler,
 		},
 		{
 			MethodName: "GetGymnastDisplay",
-			Handler:    _Scoring_GetGymnastDisplay_Handler,
+			Handler:    _ScoringService_GetGymnastDisplay_Handler,
 		},
 		{
 			MethodName: "SetGymnastDisplay",
-			Handler:    _Scoring_SetGymnastDisplay_Handler,
+			Handler:    _ScoringService_SetGymnastDisplay_Handler,
 		},
 		{
 			MethodName: "GetActiveGymnast",
-			Handler:    _Scoring_GetActiveGymnast_Handler,
+			Handler:    _ScoringService_GetActiveGymnast_Handler,
 		},
 		{
 			MethodName: "SetPublicGymnast",
-			Handler:    _Scoring_SetPublicGymnast_Handler,
+			Handler:    _ScoringService_SetPublicGymnast_Handler,
 		},
 		{
 			MethodName: "SetPrivateGymnast",
-			Handler:    _Scoring_SetPrivateGymnast_Handler,
+			Handler:    _ScoringService_SetPrivateGymnast_Handler,
 		},
 		{
 			MethodName: "SetPublicAllGymnasts",
-			Handler:    _Scoring_SetPublicAllGymnasts_Handler,
+			Handler:    _ScoringService_SetPublicAllGymnasts_Handler,
 		},
 		{
 			MethodName: "GetPublicResults",
-			Handler:    _Scoring_GetPublicResults_Handler,
+			Handler:    _ScoringService_GetPublicResults_Handler,
 		},
 		{
 			MethodName: "GetCategoryRanking",
-			Handler:    _Scoring_GetCategoryRanking_Handler,
+			Handler:    _ScoringService_GetCategoryRanking_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

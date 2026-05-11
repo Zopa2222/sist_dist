@@ -50,7 +50,7 @@ func main() {
 	}
 
 	srv := grpc.NewServer()
-	pb.RegisterScoringServer(srv, h)
+	pb.RegisterScoringServiceServer(srv, h)
 	reflection.Register(srv)
 
 	log.Printf("Scoring service gRPC server running on :%s | MongoDB: %s/%s | Retries: %d",

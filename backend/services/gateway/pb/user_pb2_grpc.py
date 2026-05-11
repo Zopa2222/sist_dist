@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-import user_pb2 as user__pb2
+from pb import user_pb2 as pb_dot_user__pb2
 
 GRPC_GENERATED_VERSION = '1.80.0'
 GRPC_VERSION = grpc.__version__
@@ -18,7 +18,7 @@ except ImportError:
 if _version_not_supported:
     raise RuntimeError(
         f'The grpc package installed is at version {GRPC_VERSION},'
-        + ' but the generated code in user_pb2_grpc.py depends on'
+        + ' but the generated code in pb/user_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
         + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
         + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
@@ -36,33 +36,33 @@ class UserServiceStub(object):
         """
         self.RegisterUser = channel.unary_unary(
                 '/user.UserService/RegisterUser',
-                request_serializer=user__pb2.RegisterUserRequest.SerializeToString,
-                response_deserializer=user__pb2.RegisterUserResponse.FromString,
+                request_serializer=pb_dot_user__pb2.RegisterUserRequest.SerializeToString,
+                response_deserializer=pb_dot_user__pb2.RegisterUserResponse.FromString,
                 _registered_method=True)
         self.DeactivateAllUsers = channel.unary_unary(
                 '/user.UserService/DeactivateAllUsers',
-                request_serializer=user__pb2.DeactivateAllUsersRequest.SerializeToString,
-                response_deserializer=user__pb2.DeactivateAllUsersResponse.FromString,
+                request_serializer=pb_dot_user__pb2.DeactivateAllUsersRequest.SerializeToString,
+                response_deserializer=pb_dot_user__pb2.DeactivateAllUsersResponse.FromString,
                 _registered_method=True)
         self.Login = channel.unary_unary(
                 '/user.UserService/Login',
-                request_serializer=user__pb2.LoginRequest.SerializeToString,
-                response_deserializer=user__pb2.LoginResponse.FromString,
+                request_serializer=pb_dot_user__pb2.LoginRequest.SerializeToString,
+                response_deserializer=pb_dot_user__pb2.LoginResponse.FromString,
                 _registered_method=True)
         self.GetUser = channel.unary_unary(
                 '/user.UserService/GetUser',
-                request_serializer=user__pb2.GetUserRequest.SerializeToString,
-                response_deserializer=user__pb2.GetUserResponse.FromString,
+                request_serializer=pb_dot_user__pb2.GetUserRequest.SerializeToString,
+                response_deserializer=pb_dot_user__pb2.GetUserResponse.FromString,
                 _registered_method=True)
         self.ListUsers = channel.unary_unary(
                 '/user.UserService/ListUsers',
-                request_serializer=user__pb2.ListUsersRequest.SerializeToString,
-                response_deserializer=user__pb2.ListUsersResponse.FromString,
+                request_serializer=pb_dot_user__pb2.ListUsersRequest.SerializeToString,
+                response_deserializer=pb_dot_user__pb2.ListUsersResponse.FromString,
                 _registered_method=True)
         self.SetUserStatus = channel.unary_unary(
                 '/user.UserService/SetUserStatus',
-                request_serializer=user__pb2.SetUserStatusRequest.SerializeToString,
-                response_deserializer=user__pb2.SetUserStatusResponse.FromString,
+                request_serializer=pb_dot_user__pb2.SetUserStatusRequest.SerializeToString,
+                response_deserializer=pb_dot_user__pb2.SetUserStatusResponse.FromString,
                 _registered_method=True)
 
 
@@ -110,33 +110,33 @@ def add_UserServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'RegisterUser': grpc.unary_unary_rpc_method_handler(
                     servicer.RegisterUser,
-                    request_deserializer=user__pb2.RegisterUserRequest.FromString,
-                    response_serializer=user__pb2.RegisterUserResponse.SerializeToString,
+                    request_deserializer=pb_dot_user__pb2.RegisterUserRequest.FromString,
+                    response_serializer=pb_dot_user__pb2.RegisterUserResponse.SerializeToString,
             ),
             'DeactivateAllUsers': grpc.unary_unary_rpc_method_handler(
                     servicer.DeactivateAllUsers,
-                    request_deserializer=user__pb2.DeactivateAllUsersRequest.FromString,
-                    response_serializer=user__pb2.DeactivateAllUsersResponse.SerializeToString,
+                    request_deserializer=pb_dot_user__pb2.DeactivateAllUsersRequest.FromString,
+                    response_serializer=pb_dot_user__pb2.DeactivateAllUsersResponse.SerializeToString,
             ),
             'Login': grpc.unary_unary_rpc_method_handler(
                     servicer.Login,
-                    request_deserializer=user__pb2.LoginRequest.FromString,
-                    response_serializer=user__pb2.LoginResponse.SerializeToString,
+                    request_deserializer=pb_dot_user__pb2.LoginRequest.FromString,
+                    response_serializer=pb_dot_user__pb2.LoginResponse.SerializeToString,
             ),
             'GetUser': grpc.unary_unary_rpc_method_handler(
                     servicer.GetUser,
-                    request_deserializer=user__pb2.GetUserRequest.FromString,
-                    response_serializer=user__pb2.GetUserResponse.SerializeToString,
+                    request_deserializer=pb_dot_user__pb2.GetUserRequest.FromString,
+                    response_serializer=pb_dot_user__pb2.GetUserResponse.SerializeToString,
             ),
             'ListUsers': grpc.unary_unary_rpc_method_handler(
                     servicer.ListUsers,
-                    request_deserializer=user__pb2.ListUsersRequest.FromString,
-                    response_serializer=user__pb2.ListUsersResponse.SerializeToString,
+                    request_deserializer=pb_dot_user__pb2.ListUsersRequest.FromString,
+                    response_serializer=pb_dot_user__pb2.ListUsersResponse.SerializeToString,
             ),
             'SetUserStatus': grpc.unary_unary_rpc_method_handler(
                     servicer.SetUserStatus,
-                    request_deserializer=user__pb2.SetUserStatusRequest.FromString,
-                    response_serializer=user__pb2.SetUserStatusResponse.SerializeToString,
+                    request_deserializer=pb_dot_user__pb2.SetUserStatusRequest.FromString,
+                    response_serializer=pb_dot_user__pb2.SetUserStatusResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -164,8 +164,8 @@ class UserService(object):
             request,
             target,
             '/user.UserService/RegisterUser',
-            user__pb2.RegisterUserRequest.SerializeToString,
-            user__pb2.RegisterUserResponse.FromString,
+            pb_dot_user__pb2.RegisterUserRequest.SerializeToString,
+            pb_dot_user__pb2.RegisterUserResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -191,8 +191,8 @@ class UserService(object):
             request,
             target,
             '/user.UserService/DeactivateAllUsers',
-            user__pb2.DeactivateAllUsersRequest.SerializeToString,
-            user__pb2.DeactivateAllUsersResponse.FromString,
+            pb_dot_user__pb2.DeactivateAllUsersRequest.SerializeToString,
+            pb_dot_user__pb2.DeactivateAllUsersResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -218,8 +218,8 @@ class UserService(object):
             request,
             target,
             '/user.UserService/Login',
-            user__pb2.LoginRequest.SerializeToString,
-            user__pb2.LoginResponse.FromString,
+            pb_dot_user__pb2.LoginRequest.SerializeToString,
+            pb_dot_user__pb2.LoginResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -245,8 +245,8 @@ class UserService(object):
             request,
             target,
             '/user.UserService/GetUser',
-            user__pb2.GetUserRequest.SerializeToString,
-            user__pb2.GetUserResponse.FromString,
+            pb_dot_user__pb2.GetUserRequest.SerializeToString,
+            pb_dot_user__pb2.GetUserResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -272,8 +272,8 @@ class UserService(object):
             request,
             target,
             '/user.UserService/ListUsers',
-            user__pb2.ListUsersRequest.SerializeToString,
-            user__pb2.ListUsersResponse.FromString,
+            pb_dot_user__pb2.ListUsersRequest.SerializeToString,
+            pb_dot_user__pb2.ListUsersResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -299,8 +299,8 @@ class UserService(object):
             request,
             target,
             '/user.UserService/SetUserStatus',
-            user__pb2.SetUserStatusRequest.SerializeToString,
-            user__pb2.SetUserStatusResponse.FromString,
+            pb_dot_user__pb2.SetUserStatusRequest.SerializeToString,
+            pb_dot_user__pb2.SetUserStatusResponse.FromString,
             options,
             channel_credentials,
             insecure,

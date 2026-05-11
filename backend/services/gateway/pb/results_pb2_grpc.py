@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-import results_pb2 as results__pb2
+from pb import results_pb2 as pb_dot_results__pb2
 
 GRPC_GENERATED_VERSION = '1.80.0'
 GRPC_VERSION = grpc.__version__
@@ -18,7 +18,7 @@ except ImportError:
 if _version_not_supported:
     raise RuntimeError(
         f'The grpc package installed is at version {GRPC_VERSION},'
-        + ' but the generated code in results_pb2_grpc.py depends on'
+        + ' but the generated code in pb/results_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
         + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
         + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
@@ -26,9 +26,10 @@ if _version_not_supported:
 
 
 class ResultsServiceStub(object):
-    """─────────────────────────────
-    SERVICE
-    ───────────────────────────── 
+    """============================================
+    Definición del servicio gRPC
+    7 métodos — cobertura completa de §5.5
+    ============================================
 
     """
 
@@ -38,106 +39,93 @@ class ResultsServiceStub(object):
         Args:
             channel: A grpc.Channel.
         """
-        self.HealthCheck = channel.unary_unary(
-                '/results.ResultsService/HealthCheck',
-                request_serializer=results__pb2.HealthCheckRequest.SerializeToString,
-                response_deserializer=results__pb2.HealthCheckResponse.FromString,
-                _registered_method=True)
         self.PublishOneScore = channel.unary_unary(
                 '/results.ResultsService/PublishOneScore',
-                request_serializer=results__pb2.PublishOneRequest.SerializeToString,
-                response_deserializer=results__pb2.PublishOneResponse.FromString,
+                request_serializer=pb_dot_results__pb2.PublishOneScoreRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.PublishOneScoreResponse.FromString,
                 _registered_method=True)
         self.PrivateOneScore = channel.unary_unary(
                 '/results.ResultsService/PrivateOneScore',
-                request_serializer=results__pb2.PrivateOneRequest.SerializeToString,
-                response_deserializer=results__pb2.PrivateOneResponse.FromString,
+                request_serializer=pb_dot_results__pb2.PrivateOneScoreRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.PrivateOneScoreResponse.FromString,
                 _registered_method=True)
         self.PublishAllScores = channel.unary_unary(
                 '/results.ResultsService/PublishAllScores',
-                request_serializer=results__pb2.PublishAllRequest.SerializeToString,
-                response_deserializer=results__pb2.PublishAllResponse.FromString,
+                request_serializer=pb_dot_results__pb2.PublishAllScoresRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.PublishAllScoresResponse.FromString,
                 _registered_method=True)
         self.PublishCategoryScores = channel.unary_unary(
                 '/results.ResultsService/PublishCategoryScores',
-                request_serializer=results__pb2.PublishCategoryRequest.SerializeToString,
-                response_deserializer=results__pb2.PublishCategoryResponse.FromString,
+                request_serializer=pb_dot_results__pb2.PublishCategoryScoresRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.PublishCategoryScoresResponse.FromString,
                 _registered_method=True)
         self.ChampionshipRanking = channel.unary_unary(
                 '/results.ResultsService/ChampionshipRanking',
-                request_serializer=results__pb2.ChampionshipRankingRequest.SerializeToString,
-                response_deserializer=results__pb2.ChampionshipRankingResponse.FromString,
+                request_serializer=pb_dot_results__pb2.ChampionshipRankingRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.ChampionshipRankingResponse.FromString,
                 _registered_method=True)
         self.GetDayRanking = channel.unary_unary(
                 '/results.ResultsService/GetDayRanking',
-                request_serializer=results__pb2.DayRankingRequest.SerializeToString,
-                response_deserializer=results__pb2.DayRankingResponse.FromString,
+                request_serializer=pb_dot_results__pb2.GetDayRankingRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.GetDayRankingResponse.FromString,
                 _registered_method=True)
         self.ExportReport = channel.unary_unary(
                 '/results.ResultsService/ExportReport',
-                request_serializer=results__pb2.ExportReportRequest.SerializeToString,
-                response_deserializer=results__pb2.ExportReportResponse.FromString,
+                request_serializer=pb_dot_results__pb2.ExportReportRequest.SerializeToString,
+                response_deserializer=pb_dot_results__pb2.ExportReportResponse.FromString,
                 _registered_method=True)
 
 
 class ResultsServiceServicer(object):
-    """─────────────────────────────
-    SERVICE
-    ───────────────────────────── 
+    """============================================
+    Definición del servicio gRPC
+    7 métodos — cobertura completa de §5.5
+    ============================================
 
     """
 
-    def HealthCheck(self, request, context):
-        """Consultar estado del servicio
-        """
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
     def PublishOneScore(self, request, context):
-        """Publicar una gimnasta
+        """--- Publicación/privatización individual ---
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def PrivateOneScore(self, request, context):
-        """Privatizar una gimnasta
-        """
+        """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def PublishAllScores(self, request, context):
-        """Publicar todas las gimnastas del campeonato
+        """--- Publicación masiva ---
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def PublishCategoryScores(self, request, context):
-        """Obtener puntajes públicos de una categoría
+        """--- Consulta de resultados públicos ---
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def ChampionshipRanking(self, request, context):
-        """Ranking completo del campeonato (admin)
+        """--- Rankings ---
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def GetDayRanking(self, request, context):
-        """Ranking del día por categoría
-        """
+        """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def ExportReport(self, request, context):
-        """Exportar reporte (xlsx / pdf)
+        """--- Exportación ---
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -146,45 +134,40 @@ class ResultsServiceServicer(object):
 
 def add_ResultsServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'HealthCheck': grpc.unary_unary_rpc_method_handler(
-                    servicer.HealthCheck,
-                    request_deserializer=results__pb2.HealthCheckRequest.FromString,
-                    response_serializer=results__pb2.HealthCheckResponse.SerializeToString,
-            ),
             'PublishOneScore': grpc.unary_unary_rpc_method_handler(
                     servicer.PublishOneScore,
-                    request_deserializer=results__pb2.PublishOneRequest.FromString,
-                    response_serializer=results__pb2.PublishOneResponse.SerializeToString,
+                    request_deserializer=pb_dot_results__pb2.PublishOneScoreRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.PublishOneScoreResponse.SerializeToString,
             ),
             'PrivateOneScore': grpc.unary_unary_rpc_method_handler(
                     servicer.PrivateOneScore,
-                    request_deserializer=results__pb2.PrivateOneRequest.FromString,
-                    response_serializer=results__pb2.PrivateOneResponse.SerializeToString,
+                    request_deserializer=pb_dot_results__pb2.PrivateOneScoreRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.PrivateOneScoreResponse.SerializeToString,
             ),
             'PublishAllScores': grpc.unary_unary_rpc_method_handler(
                     servicer.PublishAllScores,
-                    request_deserializer=results__pb2.PublishAllRequest.FromString,
-                    response_serializer=results__pb2.PublishAllResponse.SerializeToString,
+                    request_deserializer=pb_dot_results__pb2.PublishAllScoresRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.PublishAllScoresResponse.SerializeToString,
             ),
             'PublishCategoryScores': grpc.unary_unary_rpc_method_handler(
                     servicer.PublishCategoryScores,
-                    request_deserializer=results__pb2.PublishCategoryRequest.FromString,
-                    response_serializer=results__pb2.PublishCategoryResponse.SerializeToString,
+                    request_deserializer=pb_dot_results__pb2.PublishCategoryScoresRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.PublishCategoryScoresResponse.SerializeToString,
             ),
             'ChampionshipRanking': grpc.unary_unary_rpc_method_handler(
                     servicer.ChampionshipRanking,
-                    request_deserializer=results__pb2.ChampionshipRankingRequest.FromString,
-                    response_serializer=results__pb2.ChampionshipRankingResponse.SerializeToString,
+                    request_deserializer=pb_dot_results__pb2.ChampionshipRankingRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.ChampionshipRankingResponse.SerializeToString,
             ),
             'GetDayRanking': grpc.unary_unary_rpc_method_handler(
                     servicer.GetDayRanking,
-                    request_deserializer=results__pb2.DayRankingRequest.FromString,
-                    response_serializer=results__pb2.DayRankingResponse.SerializeToString,
+                    request_deserializer=pb_dot_results__pb2.GetDayRankingRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.GetDayRankingResponse.SerializeToString,
             ),
             'ExportReport': grpc.unary_unary_rpc_method_handler(
                     servicer.ExportReport,
-                    request_deserializer=results__pb2.ExportReportRequest.FromString,
-                    response_serializer=results__pb2.ExportReportResponse.SerializeToString,
+                    request_deserializer=pb_dot_results__pb2.ExportReportRequest.FromString,
+                    response_serializer=pb_dot_results__pb2.ExportReportResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -195,38 +178,12 @@ def add_ResultsServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class ResultsService(object):
-    """─────────────────────────────
-    SERVICE
-    ───────────────────────────── 
+    """============================================
+    Definición del servicio gRPC
+    7 métodos — cobertura completa de §5.5
+    ============================================
 
     """
-
-    @staticmethod
-    def HealthCheck(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/results.ResultsService/HealthCheck',
-            results__pb2.HealthCheckRequest.SerializeToString,
-            results__pb2.HealthCheckResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
 
     @staticmethod
     def PublishOneScore(request,
@@ -243,8 +200,8 @@ class ResultsService(object):
             request,
             target,
             '/results.ResultsService/PublishOneScore',
-            results__pb2.PublishOneRequest.SerializeToString,
-            results__pb2.PublishOneResponse.FromString,
+            pb_dot_results__pb2.PublishOneScoreRequest.SerializeToString,
+            pb_dot_results__pb2.PublishOneScoreResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -270,8 +227,8 @@ class ResultsService(object):
             request,
             target,
             '/results.ResultsService/PrivateOneScore',
-            results__pb2.PrivateOneRequest.SerializeToString,
-            results__pb2.PrivateOneResponse.FromString,
+            pb_dot_results__pb2.PrivateOneScoreRequest.SerializeToString,
+            pb_dot_results__pb2.PrivateOneScoreResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -297,8 +254,8 @@ class ResultsService(object):
             request,
             target,
             '/results.ResultsService/PublishAllScores',
-            results__pb2.PublishAllRequest.SerializeToString,
-            results__pb2.PublishAllResponse.FromString,
+            pb_dot_results__pb2.PublishAllScoresRequest.SerializeToString,
+            pb_dot_results__pb2.PublishAllScoresResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -324,8 +281,8 @@ class ResultsService(object):
             request,
             target,
             '/results.ResultsService/PublishCategoryScores',
-            results__pb2.PublishCategoryRequest.SerializeToString,
-            results__pb2.PublishCategoryResponse.FromString,
+            pb_dot_results__pb2.PublishCategoryScoresRequest.SerializeToString,
+            pb_dot_results__pb2.PublishCategoryScoresResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -351,8 +308,8 @@ class ResultsService(object):
             request,
             target,
             '/results.ResultsService/ChampionshipRanking',
-            results__pb2.ChampionshipRankingRequest.SerializeToString,
-            results__pb2.ChampionshipRankingResponse.FromString,
+            pb_dot_results__pb2.ChampionshipRankingRequest.SerializeToString,
+            pb_dot_results__pb2.ChampionshipRankingResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -378,8 +335,8 @@ class ResultsService(object):
             request,
             target,
             '/results.ResultsService/GetDayRanking',
-            results__pb2.DayRankingRequest.SerializeToString,
-            results__pb2.DayRankingResponse.FromString,
+            pb_dot_results__pb2.GetDayRankingRequest.SerializeToString,
+            pb_dot_results__pb2.GetDayRankingResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -405,8 +362,8 @@ class ResultsService(object):
             request,
             target,
             '/results.ResultsService/ExportReport',
-            results__pb2.ExportReportRequest.SerializeToString,
-            results__pb2.ExportReportResponse.FromString,
+            pb_dot_results__pb2.ExportReportRequest.SerializeToString,
+            pb_dot_results__pb2.ExportReportResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -24,7 +24,7 @@ async def get_current_championship():
         )
         categories_resp = stub.GetCategoriesByChampionship(
             roster_pb2.GetCategoriesByChampionshipRequest(
-                championship_id=active.championship_id
+                championship_id=active.name
             ),
             timeout=5,
         )
@@ -63,7 +63,7 @@ async def get_gymnasts(
             "gymnasts": [
                 {
                     "gymnastRut": g.gymnast_rut,
-                    "name": g.name,
+                    "name": g.gymnast_name,
                     "club": g.club,
                     "order": g.order,
                 }
@@ -95,7 +95,6 @@ async def set_active_gymnast(
                 championship=championship,
                 category=category,
                 gymnast_rut=gymnast_rut,
-                banca=banca,
             ),
             timeout=5,
         )
@@ -116,21 +115,43 @@ async def get_active_gymnast(
     banca: int = Query(...),
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
+    import roster_pb2
+    from grpc_clients import scoring_stub, roster_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.GetActiveGymnast(
+        stub_s, ch_s = scoring_stub()
+        resp = stub_s.GetActiveGymnast(
             scoring_pb2.GetActiveGymnastRequest(banca=banca),
             timeout=5,
         )
-        channel.close()
+        ch_s.close()
+
+        # Fetch name/club from roster
+        name = ""
+        club = ""
+        if resp.gymnast_rut:
+            try:
+                stub_r, ch_r = roster_stub()
+                gym_resp = stub_r.GetGymnastsByCategory(
+                    roster_pb2.GetGymnastsByCategoryRequest(
+                        championship_id=championship, category=category
+                    ),
+                    timeout=5,
+                )
+                ch_r.close()
+                for g in gym_resp.gymnasts:
+                    if g.gymnast_rut == resp.gymnast_rut:
+                        name = g.gymnast_name
+                        club = g.club
+                        break
+            except Exception:
+                pass
 
         return {
             "gymnastRut": resp.gymnast_rut,
-            "name": resp.name,
-            "club": resp.club,
-            "category": resp.category or category,
+            "name": name,
+            "club": club,
+            "category": category,
             "banca": banca,
         }
     except grpc.RpcError as e:
@@ -203,6 +224,14 @@ async def upload_roster_excel(
         )
         ch_s.close()
 
+        # Create championship in roster service too
+        stub_r_champ, ch_r_champ = roster_stub()
+        stub_r_champ.CreateChampionship(
+            roster_pb2.CreateChampionshipRequest(name=championship),
+            timeout=5,
+        )
+        ch_r_champ.close()
+
         inserted = 0
         for g in gymnasts_detail:
             try:
@@ -210,7 +239,7 @@ async def upload_roster_excel(
                 stub_r.CreateGymnast(
                     roster_pb2.CreateGymnastRequest(
                         gymnast_rut=g["rut"],
-                        name=g["name"],
+                        gymnast_name=g["name"],
                         club=g["club"],
                         category=g["category"],
                         order=g["order"],

@@ -104,7 +104,7 @@ async def upload_user_excel(
                 stub_r, ch_r = roster_stub()
                 stub_r.CreateJudge(
                     roster_pb2.CreateJudgeRequest(
-                        rut=rut, name=nombre, role=rol, banca=banca, championship_id=championship_id
+                        rut=rut, rol=rol, banca=banca, championship_id=championship_id
                     ),
                     timeout=5,
                 )

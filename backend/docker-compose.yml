@@ -184,9 +184,9 @@ services:
     environment:
       GRPC_PORT: ${RESULTS_PORT:-50054}
       SCORING_SERVICE_HOST: scoring-service
-      SCORING_SERVICE_PORT: 50051
+      SCORING_SERVICE_PORT: ${SCORING_GRPC_PORT:-8003}
       ROSTER_SERVICE_HOST: roster-service
-      ROSTER_SERVICE_PORT: 50052
+      ROSTER_SERVICE_PORT: ${ROSTER_GRPC_PORT:-8002}
     ports:
       - "${RESULTS_PORT:-50054}:50054"
     networks:

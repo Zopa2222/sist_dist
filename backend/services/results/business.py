@@ -47,7 +47,7 @@ def build_report_rows(sorted_scores, gym_map):
             "da": score.da,
             "a": list(score.a),
             "e": list(score.e),
-            "descuento": score.descuento,
+            "descuento": score.desc,
             "total": score.total,
         })
     return rows

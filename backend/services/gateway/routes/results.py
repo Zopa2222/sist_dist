@@ -22,15 +22,15 @@ async def publish_one_score(
     try:
         stub, channel = results_stub()
         resp = stub.PublishOneScore(
-            results_pb2.PublishOneRequest(
-                championship=championship,
+            results_pb2.PublishOneScoreRequest(
+                championship_id=championship,
                 category=category,
                 gymnast_rut=gymnast_rut,
             ),
             timeout=5,
         )
         channel.close()
-        return {"ok": resp.ok}
+        return {"ok": resp.success}
     except grpc.RpcError as e:
         log.error("publish_one_score failed: %s", e)
         raise HTTPException(status_code=503, detail=f"Results service error: {e}")
@@ -51,15 +51,15 @@ async def private_one_score(
     try:
         stub, channel = results_stub()
         resp = stub.PrivateOneScore(
-            results_pb2.PrivateOneRequest(
-                championship=championship,
+            results_pb2.PrivateOneScoreRequest(
+                championship_id=championship,
                 category=category,
                 gymnast_rut=gymnast_rut,
             ),
             timeout=5,
         )
         channel.close()
-        return {"ok": resp.ok}
+        return {"ok": resp.success}
     except grpc.RpcError as e:
         log.error("private_one_score failed: %s", e)
         raise HTTPException(status_code=503, detail=f"Results service error: {e}")
@@ -76,11 +76,11 @@ async def publish_all_scores(championship: str = Query(...)):
     try:
         stub, channel = results_stub()
         resp = stub.PublishAllScores(
-            results_pb2.PublishAllRequest(championship=championship),
+            results_pb2.PublishAllScoresRequest(championship_id=championship),
             timeout=10,
         )
         channel.close()
-        return {"ok": resp.ok, "affected": resp.affected}
+        return {"ok": resp.success, "affected": resp.affected}
     except grpc.RpcError as e:
         log.error("publish_all_scores failed: %s", e)
         raise HTTPException(status_code=503, detail=f"Results service error: {e}")
@@ -99,8 +99,8 @@ async def publish_category_scores(
     try:
         stub, channel = results_stub()
         resp = stub.PublishCategoryScores(
-            results_pb2.PublishCategoryRequest(
-                championship=championship, category=category
+            results_pb2.PublishCategoryScoresRequest(
+                championship_id=championship, category=category
             ),
             timeout=10,
         )
@@ -111,9 +111,9 @@ async def publish_category_scores(
                     "name": g.name,
                     "club": g.club,
                     "order": g.order,
-                    "db": g.db,
-                    "da": g.da,
-                    "descuento": g.descuento,
+                    "db": g.db_score,
+                    "da": g.da_score,
+                    "descuento": g.deduction,
                     "total": g.total,
                 }
                 for g in resp.gymnasts
@@ -135,7 +135,7 @@ async def championship_ranking(championship: str = Query(...)):
     try:
         stub, channel = results_stub()
         resp = stub.ChampionshipRanking(
-            results_pb2.ChampionshipRankingRequest(championship=championship),
+            results_pb2.ChampionshipRankingRequest(championship_id=championship),
             timeout=10,
         )
         channel.close()
@@ -148,11 +148,11 @@ async def championship_ranking(championship: str = Query(...)):
                             "position": g.position,
                             "name": g.name,
                             "club": g.club,
-                            "db": g.db,
-                            "da": g.da,
-                            "a": list(g.a),
-                            "e": list(g.e),
-                            "descuento": g.descuento,
+                            "db": g.db_score,
+                            "da": g.da_score,
+                            "a": list(g.artistic_scores),
+                            "e": list(g.execution_scores),
+                            "descuento": g.deduction,
                             "total": g.total,
                         }
                         for g in cat.gymnasts
@@ -179,8 +179,8 @@ async def day_ranking(
     try:
         stub, channel = results_stub()
         resp = stub.GetDayRanking(
-            results_pb2.DayRankingRequest(
-                championship=championship, category=category
+            results_pb2.GetDayRankingRequest(
+                championship_id=championship, category=category
             ),
             timeout=10,
         )
@@ -192,7 +192,7 @@ async def day_ranking(
                     "name": g.name,
                     "club": g.club,
                     "total": g.total,
-                    "is_top8": g.is_top8,
+                    "is_top8": g.is_top_8,
                 }
                 for g in resp.gymnasts
             ]
@@ -216,9 +216,22 @@ async def export_report(
 
     try:
         stub, channel = results_stub()
+
+        # Map query string params to protobuf enum values
+        scope_map = {
+            "championship": "REPORT_SCOPE_CHAMPIONSHIP",
+            "day": "REPORT_SCOPE_DAY",
+        }
+        format_map = {
+            "xlsx": "REPORT_FORMAT_XLSX",
+            "pdf": "REPORT_FORMAT_PDF",
+        }
+
         resp = stub.ExportReport(
             results_pb2.ExportReportRequest(
-                championship=championship, scope=scope, format=format
+                championship_id=championship,
+                scope=scope_map.get(scope, "REPORT_SCOPE_CHAMPIONSHIP"),
+                report_format=format_map.get(format, "REPORT_FORMAT_XLSX"),
             ),
             timeout=30,
         )
