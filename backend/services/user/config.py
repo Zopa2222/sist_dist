@@ -15,6 +15,32 @@ class Settings:
     db_name = os.getenv("DB_NAME", "user_db")
     db_user = os.getenv("DB_USER", "user")
     db_password = os.getenv("DB_PASSWORD", "pass")
+    db_connect_timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
+    db_read_timeout = int(os.getenv("DB_READ_TIMEOUT", "10"))
+    db_write_timeout = int(os.getenv("DB_WRITE_TIMEOUT", "10"))
+    db_bootstrap_retry_backoff = float(
+        os.getenv("DB_BOOTSTRAP_RETRY_BACKOFF", "1.0")
+    )
+    db_bootstrap_max_backoff = float(os.getenv("DB_BOOTSTRAP_MAX_BACKOFF", "30.0"))
+
+    # Seconds to wait before the first database bootstrap retry; for example,
+    # 1.0 makes startup retry after 1s, then 2s, 4s, and so on.
+    db_bootstrap_retry_backoff = float(os.getenv("DB_BOOTSTRAP_RETRY_BACKOFF", "1.0"))
+    # Maximum seconds between database bootstrap retries; for example,
+    # 30.0 caps the exponential backoff so retries never wait more than 30s.
+    db_bootstrap_max_backoff = float(os.getenv("DB_BOOTSTRAP_MAX_BACKOFF", "30.0"))
+    # Seconds to wait for a free SQLAlchemy connection from the pool; for example,
+    # 5 avoids request workers hanging indefinitely when all DB connections are busy.
+    db_pool_timeout = float(os.getenv("DB_POOL_TIMEOUT", "5.0"))
+    # Seconds to wait while opening the MySQL TCP connection; for example,
+    # 5 makes bootstrap retry quickly if the database host is not accepting connections.
+    db_connect_timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
+    # Seconds to wait for MySQL query responses; for example,
+    # 10 bounds how long handlers can block while waiting for the database to answer.
+    db_read_timeout = int(os.getenv("DB_READ_TIMEOUT", "10"))
+    # Seconds to wait while sending queries to MySQL; for example,
+    # 10 prevents request workers from hanging on stalled network writes.
+    db_write_timeout = int(os.getenv("DB_WRITE_TIMEOUT", "10"))
 
     bcrypt_rounds = int(os.getenv("BCRYPT_ROUNDS", "12"))
     admin_rut = os.getenv("ADMIN_RUT", "")

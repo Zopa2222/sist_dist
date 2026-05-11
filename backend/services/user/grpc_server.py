@@ -1,10 +1,13 @@
 import logging
 import os
 import sys
+import time
 from concurrent import futures
 
 import grpc
+from sqlalchemy.exc import SQLAlchemyError
 
+from config import settings
 from database import SessionLocal, init_db
 from repository import UserRepository
 from user_service import UserService
@@ -24,6 +27,10 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
         session = SessionLocal()
         return session, UserService(UserRepository(session))
 
+    def _abort_database_unavailable(self, context, exc):
+        log.exception("user database operation failed: %s", exc)
+        context.abort(grpc.StatusCode.UNAVAILABLE, "database unavailable")
+
     def RegisterUser(self, request, context):
         session, service = self._service()
         try:
@@ -39,6 +46,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             )
         except ValueError as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -47,6 +56,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
         try:
             affected = service.deactivate_all_users()
             return user_pb2.DeactivateAllUsersResponse(success=True, affected=affected)
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -57,6 +68,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             return user_pb2.LoginResponse(
                 status=result["status"], rut=result["rut"], brevet=result["brevet"]
             )
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -73,6 +86,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
                 status=user.status,
                 username=user.username,
             )
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -91,6 +106,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
                     for user in service.list_users()
                 ]
             )
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -101,20 +118,48 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             if not ok:
                 context.abort(grpc.StatusCode.NOT_FOUND, "user not found")
             return user_pb2.SetUserStatusResponse(ok=True)
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
 
 def serve():
-    init_db()
-    seed_admin_user()
+    bootstrap_database()
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     user_pb2_grpc.add_UserServiceServicer_to_server(UserServiceHandler(), server)
-    port = int(os.getenv("GRPC_PORT", "50055"))
+    port = settings.grpc_port
     server.add_insecure_port(f"[::]:{port}")
     server.start()
     log.info("user gRPC server listening on port %s", port)
     return server
+
+
+def bootstrap_database():
+    attempt = 1
+    delay = max(settings.db_bootstrap_retry_backoff, 0.1)
+    max_delay = max(settings.db_bootstrap_max_backoff, delay)
+
+    while True:
+        try:
+            init_db()
+            seed_admin_user()
+            log.info("user database bootstrap completed")
+            return
+        except SQLAlchemyError as exc:
+            log.warning(
+                "user database bootstrap failed attempt=%s; retrying in %.1fs: %s",
+                attempt,
+                delay,
+                exc,
+            )
+        except Exception:
+            log.exception("user database bootstrap failed with non-retryable error")
+            raise
+
+        time.sleep(delay)
+        attempt += 1
+        delay = min(delay * 2, max_delay)
 
 
 def seed_admin_user():
