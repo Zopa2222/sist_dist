@@ -1,7 +1,6 @@
 import logging
 import os
 import sys
-import threading
 import time
 from concurrent import futures
 
@@ -28,6 +27,10 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
         session = SessionLocal()
         return session, UserService(UserRepository(session))
 
+    def _abort_database_unavailable(self, context, exc):
+        log.exception("user database operation failed: %s", exc)
+        context.abort(grpc.StatusCode.UNAVAILABLE, "database unavailable")
+
     def RegisterUser(self, request, context):
         session, service = self._service()
         try:
@@ -43,6 +46,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             )
         except ValueError as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -51,6 +56,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
         try:
             affected = service.deactivate_all_users()
             return user_pb2.DeactivateAllUsersResponse(success=True, affected=affected)
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -61,6 +68,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             return user_pb2.LoginResponse(
                 status=result["status"], rut=result["rut"], brevet=result["brevet"]
             )
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -77,6 +86,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
                 status=user.status,
                 username=user.username,
             )
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -95,6 +106,8 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
                     for user in service.list_users()
                 ]
             )
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
@@ -105,29 +118,21 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             if not ok:
                 context.abort(grpc.StatusCode.NOT_FOUND, "user not found")
             return user_pb2.SetUserStatusResponse(ok=True)
+        except SQLAlchemyError as exc:
+            self._abort_database_unavailable(context, exc)
         finally:
             session.close()
 
 
 def serve():
+    bootstrap_database()
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     user_pb2_grpc.add_UserServiceServicer_to_server(UserServiceHandler(), server)
     port = settings.grpc_port
     server.add_insecure_port(f"[::]:{port}")
     server.start()
     log.info("user gRPC server listening on port %s", port)
-    start_database_bootstrap()
     return server
-
-
-def start_database_bootstrap():
-    thread = threading.Thread(
-        target=bootstrap_database,
-        name="user-db-bootstrap",
-        daemon=True,
-    )
-    thread.start()
-    return thread
 
 
 def bootstrap_database():
@@ -150,7 +155,7 @@ def bootstrap_database():
             )
         except Exception:
             log.exception("user database bootstrap failed with non-retryable error")
-            return
+            raise
 
         time.sleep(delay)
         attempt += 1
