@@ -19,9 +19,10 @@ type Service interface {
 	CreateJudge(ctx context.Context, req *pb.CreateJudgeRequest) error
 	UpdateJudge(ctx context.Context, req *pb.UpdateJudgeRequest) error
 	DeleteJudge(ctx context.Context, rut, championshipID string) error
-	GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (pb.JudgeRole, int32, error)
+	GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (string, int32, error)
 	GetJudgeBanca(ctx context.Context, rut, championshipID string) (int32, error)
 	GetJudgesByChampionship(ctx context.Context, championshipID string) ([]*pb.Judge, error)
+	Health(ctx context.Context) error
 }
 
 type rosterService struct {
@@ -74,7 +75,7 @@ func (s *rosterService) DeleteJudge(ctx context.Context, rut, championshipID str
 	return s.repo.DeleteJudge(ctx, rut, championshipID)
 }
 
-func (s *rosterService) GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (pb.JudgeRole, int32, error) {
+func (s *rosterService) GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (string, int32, error) {
 	return s.repo.GetJudgeRoleByRut(ctx, rut, championshipID)
 }
 
@@ -84,4 +85,8 @@ func (s *rosterService) GetJudgeBanca(ctx context.Context, rut, championshipID s
 
 func (s *rosterService) GetJudgesByChampionship(ctx context.Context, championshipID string) ([]*pb.Judge, error) {
 	return s.repo.GetJudgesByChampionship(ctx, championshipID)
+}
+
+func (s *rosterService) Health(ctx context.Context) error {
+	return s.repo.Ping(ctx)
 }

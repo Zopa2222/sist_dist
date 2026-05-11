@@ -13,12 +13,14 @@ import (
 )
 
 type mongoRepository struct {
+	client *mongo.Client
 	db     *mongo.Database
 	config RetryConfig
 }
 
-func NewMongoRepository(db *mongo.Database) Repository {
+func NewMongoRepository(client *mongo.Client, db *mongo.Database) Repository {
 	return &mongoRepository{
+		client: client,
 		db:     db,
 		config: DefaultRetryConfig(),
 	}
@@ -84,7 +86,7 @@ func (r *mongoRepository) GetActiveChampionship(ctx context.Context) (*pb.GetAct
 
 		name, _ := championship["name"].(string)
 		resp = &pb.GetActiveChampionshipResponse{
-			ChampionshipId: fmt.Sprintf("%v", championship["_id"]),
+			ChampionshipId: name,
 			Name:           name,
 			Date:           time.Now().Format("2006-01-02"),
 			Categories:     []string{},
@@ -98,15 +100,12 @@ func (r *mongoRepository) GetActiveChampionship(ctx context.Context) (*pb.GetAct
 
 func (r *mongoRepository) CreateGymnast(ctx context.Context, req *pb.CreateGymnastRequest) error {
 	return r.withRetry(ctx, func() error {
-		collection := r.db.Collection("gymnasts")
+		collection := r.client.Database(req.ChampionshipId).Collection(req.Category)
 		doc := bson.M{
-			"gymnast_rut":     req.GymnastRut,
-			"name":            req.Name,
-			"club":            req.Club,
-			"category":        req.Category,
-			"order":           req.Order,
-			"championship_id": req.ChampionshipId,
-			"created_at":      time.Now(),
+			"gymnast_rut":  req.GymnastRut,
+			"gymnast_name": req.GymnastName,
+			"club":         req.Club,
+			"order":        req.Order,
 		}
 		_, err := collection.InsertOne(ctx, doc)
 		return err
@@ -115,17 +114,15 @@ func (r *mongoRepository) CreateGymnast(ctx context.Context, req *pb.CreateGymna
 
 func (r *mongoRepository) UpdateGymnast(ctx context.Context, req *pb.UpdateGymnastRequest) error {
 	return r.withRetry(ctx, func() error {
-		collection := r.db.Collection("gymnasts")
+		collection := r.client.Database(req.ChampionshipId).Collection(req.Category)
 		filter := bson.M{
-			"gymnast_rut":     req.GymnastRut,
-			"championship_id": req.ChampionshipId,
+			"gymnast_rut": req.GymnastRut,
 		}
 		update := bson.M{
 			"$set": bson.M{
-				"name":     req.Name,
-				"club":     req.Club,
-				"category": req.Category,
-				"order":    req.Order,
+				"gymnast_name": req.GymnastName,
+				"club":         req.Club,
+				"order":        req.Order,
 			},
 		}
 		_, err := collection.UpdateOne(ctx, filter, update)
@@ -135,25 +132,33 @@ func (r *mongoRepository) UpdateGymnast(ctx context.Context, req *pb.UpdateGymna
 
 func (r *mongoRepository) DeleteGymnast(ctx context.Context, rut, championshipID string) error {
 	return r.withRetry(ctx, func() error {
-		collection := r.db.Collection("gymnasts")
-		filter := bson.M{
-			"gymnast_rut":     rut,
-			"championship_id": championshipID,
+		db := r.client.Database(championshipID)
+		collections, err := db.ListCollectionNames(ctx, bson.M{})
+		if err != nil {
+			return err
 		}
-		_, err := collection.DeleteOne(ctx, filter)
-		return err
+
+		for _, collName := range collections {
+			if collName == "jueces" {
+				continue
+			}
+			result, err := db.Collection(collName).DeleteOne(ctx, bson.M{"gymnast_rut": rut})
+			if err != nil {
+				return err
+			}
+			if result.DeletedCount > 0 {
+				return nil
+			}
+		}
+		return nil
 	})
 }
 
 func (r *mongoRepository) GetGymnastsByCategory(ctx context.Context, championshipID, category string) ([]*pb.Gymnast, error) {
 	var gymnasts []*pb.Gymnast
 	err := r.withRetry(ctx, func() error {
-		collection := r.db.Collection("gymnasts")
-		filter := bson.M{
-			"championship_id": championshipID,
-			"category":        category,
-		}
-		cursor, err := collection.Find(ctx, filter)
+		collection := r.client.Database(championshipID).Collection(category)
+		cursor, err := collection.Find(ctx, bson.M{})
 		if err != nil {
 			return err
 		}
@@ -166,10 +171,10 @@ func (r *mongoRepository) GetGymnastsByCategory(ctx context.Context, championshi
 				continue
 			}
 			gymnast := &pb.Gymnast{
-				GymnastRut: getString(doc, "gymnast_rut"),
-				Name:       getString(doc, "name"),
-				Club:       getString(doc, "club"),
-				Order:      getInt32(doc, "order"),
+				GymnastRut:  getString(doc, "gymnast_rut"),
+				GymnastName: getString(doc, "gymnast_name"),
+				Club:        getString(doc, "club"),
+				Order:       getInt32(doc, "order"),
 			}
 			gymnasts = append(gymnasts, gymnast)
 		}
@@ -181,18 +186,15 @@ func (r *mongoRepository) GetGymnastsByCategory(ctx context.Context, championshi
 func (r *mongoRepository) GetCategoriesByChampionship(ctx context.Context, championshipID string) ([]string, error) {
 	var categories []string
 	err := r.withRetry(ctx, func() error {
-		collection := r.db.Collection("gymnasts")
-		results, err := collection.Distinct(ctx, "category", bson.M{
-			"championship_id": championshipID,
-		})
+		collectionNames, err := r.client.Database(championshipID).ListCollectionNames(ctx, bson.M{})
 		if err != nil {
 			return err
 		}
 
 		categories = nil
-		for _, c := range results {
-			if str, ok := c.(string); ok {
-				categories = append(categories, str)
+		for _, name := range collectionNames {
+			if name != "jueces" {
+				categories = append(categories, name)
 			}
 		}
 		return nil
@@ -204,14 +206,11 @@ func (r *mongoRepository) GetCategoriesByChampionship(ctx context.Context, champ
 
 func (r *mongoRepository) CreateJudge(ctx context.Context, req *pb.CreateJudgeRequest) error {
 	return r.withRetry(ctx, func() error {
-		collection := r.db.Collection("judges")
+		collection := r.client.Database(req.ChampionshipId).Collection("jueces")
 		doc := bson.M{
-			"rut":             req.Rut,
-			"name":            req.Name,
-			"role":            req.Role,
-			"banca":           req.Banca,
-			"championship_id": req.ChampionshipId,
-			"created_at":      time.Now(),
+			"rut":   req.Rut,
+			"rol":   req.Rol,
+			"banca": req.Banca,
 		}
 		_, err := collection.InsertOne(ctx, doc)
 		return err
@@ -220,14 +219,13 @@ func (r *mongoRepository) CreateJudge(ctx context.Context, req *pb.CreateJudgeRe
 
 func (r *mongoRepository) UpdateJudge(ctx context.Context, req *pb.UpdateJudgeRequest) error {
 	return r.withRetry(ctx, func() error {
-		collection := r.db.Collection("judges")
+		collection := r.client.Database(req.ChampionshipId).Collection("jueces")
 		filter := bson.M{
-			"rut":             req.JudgeRut,
-			"championship_id": req.ChampionshipId,
+			"rut": req.JudgeRut,
 		}
 		update := bson.M{
 			"$set": bson.M{
-				"role":  req.Role,
+				"rol":   req.Rol,
 				"banca": req.Banca,
 			},
 		}
@@ -238,24 +236,22 @@ func (r *mongoRepository) UpdateJudge(ctx context.Context, req *pb.UpdateJudgeRe
 
 func (r *mongoRepository) DeleteJudge(ctx context.Context, rut, championshipID string) error {
 	return r.withRetry(ctx, func() error {
-		collection := r.db.Collection("judges")
+		collection := r.client.Database(championshipID).Collection("jueces")
 		filter := bson.M{
-			"rut":             rut,
-			"championship_id": championshipID,
+			"rut": rut,
 		}
 		_, err := collection.DeleteOne(ctx, filter)
 		return err
 	})
 }
 
-func (r *mongoRepository) GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (pb.JudgeRole, int32, error) {
-	var role pb.JudgeRole
+func (r *mongoRepository) GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (string, int32, error) {
+	var rol string
 	var banca int32
 	err := r.withRetry(ctx, func() error {
-		collection := r.db.Collection("judges")
+		collection := r.client.Database(championshipID).Collection("jueces")
 		filter := bson.M{
-			"rut":             rut,
-			"championship_id": championshipID,
+			"rut": rut,
 		}
 		var judge bson.M
 		err := collection.FindOne(ctx, filter).Decode(&judge)
@@ -263,21 +259,19 @@ func (r *mongoRepository) GetJudgeRoleByRut(ctx context.Context, rut, championsh
 			return err
 		}
 
-		roleVal := getInt32(judge, "role")
-		role = pb.JudgeRole(roleVal)
+		rol = getString(judge, "rol")
 		banca = getInt32(judge, "banca")
 		return nil
 	})
-	return role, banca, err
+	return rol, banca, err
 }
 
 func (r *mongoRepository) GetJudgeBanca(ctx context.Context, rut, championshipID string) (int32, error) {
 	var banca int32
 	err := r.withRetry(ctx, func() error {
-		collection := r.db.Collection("judges")
+		collection := r.client.Database(championshipID).Collection("jueces")
 		filter := bson.M{
-			"rut":             rut,
-			"championship_id": championshipID,
+			"rut": rut,
 		}
 		var judge bson.M
 		err := collection.FindOne(ctx, filter).Decode(&judge)
@@ -293,8 +287,8 @@ func (r *mongoRepository) GetJudgeBanca(ctx context.Context, rut, championshipID
 func (r *mongoRepository) GetJudgesByChampionship(ctx context.Context, championshipID string) ([]*pb.Judge, error) {
 	var judges []*pb.Judge
 	err := r.withRetry(ctx, func() error {
-		collection := r.db.Collection("judges")
-		cursor, err := collection.Find(ctx, bson.M{"championship_id": championshipID})
+		collection := r.client.Database(championshipID).Collection("jueces")
+		cursor, err := collection.Find(ctx, bson.M{})
 		if err != nil {
 			return err
 		}
@@ -308,14 +302,17 @@ func (r *mongoRepository) GetJudgesByChampionship(ctx context.Context, champions
 			}
 			judges = append(judges, &pb.Judge{
 				Rut:   getString(doc, "rut"),
-				Name:  getString(doc, "name"),
-				Role:  pb.JudgeRole(getInt32(doc, "role")),
+				Rol:   getString(doc, "rol"),
 				Banca: getInt32(doc, "banca"),
 			})
 		}
 		return nil
 	})
 	return judges, err
+}
+
+func (r *mongoRepository) Ping(ctx context.Context) error {
+	return r.client.Ping(ctx, nil)
 }
 
 // --- Helpers ---

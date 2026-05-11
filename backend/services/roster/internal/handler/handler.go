@@ -26,7 +26,7 @@ func (h *RosterHandler) GetJudgeRoleByRut(ctx context.Context, req *pb.GetJudgeR
 		return nil, err
 	}
 	return &pb.GetJudgeRoleByRutResponse{
-		Role:  role,
+		Rol:   role,
 		Banca: banca,
 	}, nil
 }
@@ -148,6 +148,11 @@ func (h *RosterHandler) DeleteJudge(ctx context.Context, req *pb.DeleteJudgeRequ
 // --- Health Check ---
 
 func (h *RosterHandler) Check(ctx context.Context, req *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {
+	if err := h.service.Health(ctx); err != nil {
+		return &grpc_health_v1.HealthCheckResponse{
+			Status: grpc_health_v1.HealthCheckResponse_NOT_SERVING,
+		}, nil
+	}
 	return &grpc_health_v1.HealthCheckResponse{
 		Status: grpc_health_v1.HealthCheckResponse_SERVING,
 	}, nil

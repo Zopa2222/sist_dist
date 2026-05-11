@@ -23,9 +23,10 @@ type Repository interface {
 	CreateJudge(ctx context.Context, judge *pb.CreateJudgeRequest) error
 	UpdateJudge(ctx context.Context, judge *pb.UpdateJudgeRequest) error
 	DeleteJudge(ctx context.Context, rut, championshipID string) error
-	GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (pb.JudgeRole, int32, error)
+	GetJudgeRoleByRut(ctx context.Context, rut, championshipID string) (string, int32, error)
 	GetJudgeBanca(ctx context.Context, rut, championshipID string) (int32, error)
 	GetJudgesByChampionship(ctx context.Context, championshipID string) ([]*pb.Judge, error)
+	Ping(ctx context.Context) error
 }
 
 // RetryConfig define la configuración de reintentos
