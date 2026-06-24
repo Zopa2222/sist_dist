@@ -143,6 +143,7 @@ services:
       DB_NAME: ${MONGO_INITDB_ROSTER:-roster_db}
     ports:
       - "${ROSTER_PORT:-8002}:8002"
+      - "9102:9102"
     networks:
       - internal-network
     depends_on:
@@ -164,6 +165,7 @@ services:
       MONGO_RETRY_BACKOFF_BASE: ${MONGO_RETRY_BACKOFF_BASE}
     ports:
       - "${SCORING_PORT}:${SCORING_PORT}"
+      - "9103:9103"
     networks:
       - internal-network
     depends_on:
@@ -189,6 +191,7 @@ services:
       ROSTER_SERVICE_PORT: ${ROSTER_GRPC_PORT:-8002}
     ports:
       - "${RESULTS_PORT:-50054}:50054"
+      - "9104:9104"
     networks:
       - internal-network
     depends_on:
