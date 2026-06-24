@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from config import settings
 from database import SessionLocal, init_db
+from metrics import MetricsInterceptor
 from repository import UserRepository
 from user_service import UserService
 
@@ -126,7 +127,10 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
 
 def serve():
     bootstrap_database()
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
+    server = grpc.server(
+        futures.ThreadPoolExecutor(max_workers=10),
+        interceptors=[MetricsInterceptor()],
+    )
     user_pb2_grpc.add_UserServiceServicer_to_server(UserServiceHandler(), server)
     port = settings.grpc_port
     server.add_insecure_port(f"[::]:{port}")

@@ -1,0 +1,33 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: gateway
+    static_configs:
+      - targets: ["gateway:8000"]
+    metrics_path: /metrics
+
+  - job_name: user-service
+    static_configs:
+      - targets: ["user-service:8001"]
+    metrics_path: /metrics
+
+  - job_name: roster-service
+    static_configs:
+      - targets: ["roster-service:9102"]
+    metrics_path: /metrics
+
+  - job_name: scoring-service
+    static_configs:
+      - targets: ["scoring-service:9103"]
+    metrics_path: /metrics
+
+  - job_name: results-service
+    static_configs:
+      - targets: ["results-service:9104"]
+    metrics_path: /metrics
+
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]

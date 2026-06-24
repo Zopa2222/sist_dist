@@ -1,0 +1,97 @@
+"""
+Observabilidad — métricas Prometheus para el Gateway.
+
+Expone:
+  - http_requests_total          Counter  [method, path, status_code]
+  - http_request_duration_seconds Histogram [method, path]
+  - grpc_outbound_calls_total     Counter  [service, method, status]
+  - grpc_outbound_call_duration_seconds Histogram [service, method]
+"""
+import time
+from prometheus_client import Counter, Histogram
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+
+_BUCKETS = [.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5]
+
+http_requests_total = Counter(
+    "http_requests_total",
+    "Total HTTP requests received by the gateway",
+    ["method", "path", "status_code"],
+)
+
+http_request_duration_seconds = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request duration in seconds",
+    ["method", "path"],
+    buckets=_BUCKETS,
+)
+
+grpc_outbound_calls_total = Counter(
+    "grpc_outbound_calls_total",
+    "Total outbound gRPC calls from the gateway",
+    ["service", "method", "status"],
+)
+
+grpc_outbound_call_duration_seconds = Histogram(
+    "grpc_outbound_call_duration_seconds",
+    "Duration of outbound gRPC calls from the gateway in seconds",
+    ["service", "method"],
+    buckets=_BUCKETS,
+)
+
+
+class MetricsMiddleware(BaseHTTPMiddleware):
+    """Instrumenta todas las requests HTTP entrantes al gateway."""
+
+    async def dispatch(self, request: Request, call_next):
+        if request.url.path == "/metrics":
+            return await call_next(request)
+
+        start = time.perf_counter()
+        path = request.url.path
+        method = request.method
+
+        response = await call_next(request)
+
+        duration = time.perf_counter() - start
+        status = str(response.status_code)
+
+        http_requests_total.labels(method=method, path=path, status_code=status).inc()
+        http_request_duration_seconds.labels(method=method, path=path).observe(duration)
+
+        return response
+
+
+class TrackedStub:
+    """Wrapper transparente sobre un stub gRPC que registra métricas por llamada."""
+
+    def __init__(self, stub, service_name: str):
+        self._stub = stub
+        self._service_name = service_name
+
+    def __getattr__(self, name: str):
+        attr = getattr(self._stub, name)
+        if not callable(attr):
+            return attr
+
+        service = self._service_name
+
+        def wrapper(*args, **kwargs):
+            start = time.perf_counter()
+            status = "ok"
+            try:
+                return attr(*args, **kwargs)
+            except Exception:
+                status = "error"
+                raise
+            finally:
+                duration = time.perf_counter() - start
+                grpc_outbound_calls_total.labels(
+                    service=service, method=name, status=status
+                ).inc()
+                grpc_outbound_call_duration_seconds.labels(
+                    service=service, method=name
+                ).observe(duration)
+
+        return wrapper

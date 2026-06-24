@@ -8,6 +8,7 @@ import logging
 import time
 
 import grpc
+from metrics import TrackedStub
 
 log = logging.getLogger("gateway.grpc_clients")
 
@@ -80,25 +81,25 @@ def _retry_rpc(stub_fn, rpc_fn, service_name, max_retries=GRPC_MAX_RETRIES):
 def user_stub():
     import user_pb2_grpc
     channel = _create_channel(USER_SERVICE_HOST, USER_SERVICE_PORT)
-    return user_pb2_grpc.UserServiceStub(channel), channel
+    return TrackedStub(user_pb2_grpc.UserServiceStub(channel), "user-service"), channel
 
 
 def roster_stub():
     import roster_pb2_grpc
     channel = _create_channel(ROSTER_SERVICE_HOST, ROSTER_SERVICE_PORT)
-    return roster_pb2_grpc.RosterServiceStub(channel), channel
+    return TrackedStub(roster_pb2_grpc.RosterServiceStub(channel), "roster-service"), channel
 
 
 def scoring_stub():
     import scoring_pb2_grpc
     channel = _create_channel(SCORING_SERVICE_HOST, SCORING_SERVICE_PORT)
-    return scoring_pb2_grpc.ScoringServiceStub(channel), channel
+    return TrackedStub(scoring_pb2_grpc.ScoringServiceStub(channel), "scoring-service"), channel
 
 
 def results_stub():
     import results_pb2_grpc
     channel = _create_channel(RESULTS_SERVICE_HOST, RESULTS_SERVICE_PORT)
-    return results_pb2_grpc.ResultsServiceStub(channel), channel
+    return TrackedStub(results_pb2_grpc.ResultsServiceStub(channel), "results-service"), channel
 
 
 def check_service_availability(stub_fn, service_name, rpc_call_fn=None):

@@ -4,12 +4,15 @@ Publicación/privatización de resultados, rankings y exportación de reportes.
 Spec v2 §5.5 — 8 métodos gRPC.
 """
 import logging
+import threading
 from concurrent import futures
 
 import grpc
+from prometheus_client import start_http_server
 
 from config import GRPC_PORT
 from handler import ResultsServiceServicer
+from metrics import MetricsInterceptor
 from pb import results_pb2_grpc
 
 logging.basicConfig(
@@ -21,7 +24,13 @@ log = logging.getLogger("results-service")
 
 def serve():
     """Start the gRPC server and block until termination."""
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
+    threading.Thread(target=start_http_server, args=(9104,), daemon=True).start()
+    log.info("Metrics HTTP server on :9104")
+
+    server = grpc.server(
+        futures.ThreadPoolExecutor(max_workers=10),
+        interceptors=[MetricsInterceptor()],
+    )
     results_pb2_grpc.add_ResultsServiceServicer_to_server(
         ResultsServiceServicer(), server
     )

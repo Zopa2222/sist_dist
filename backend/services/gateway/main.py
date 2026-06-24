@@ -9,6 +9,7 @@ import logging
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import make_asgi_app
 
 load_dotenv()
 
@@ -24,6 +25,8 @@ log = logging.getLogger("gateway")
 
 app = FastAPI(title="Gateway Service - Ritmica Chile", version="2.0.0")
 
+from metrics import MetricsMiddleware
+app.add_middleware(MetricsMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -31,6 +34,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.mount("/metrics", make_asgi_app())
 
 from routes.health import router as health_router
 from routes.auth import router as auth_router
