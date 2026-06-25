@@ -206,17 +206,100 @@
       }
     },
     {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Gateway — errores gRPC salientes/s por servicio",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 27 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(grpc_outbound_calls_total{status=\"error\"}[5m])) by (service)",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "tooltip": { "mode": "multi", "sort": "desc" },
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": { "mode": "fixed", "fixedColor": "red" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Saturación — Procesos",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 35 }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Memoria RSS por servicio",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 36 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "process_resident_memory_bytes{job=~\"gateway|user-service|results-service|roster-service|scoring-service\"}",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "tooltip": { "mode": "multi", "sort": "desc" },
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "CPU de proceso por servicio",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 36 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(process_cpu_seconds_total{job=~\"gateway|user-service|results-service|roster-service|scoring-service\"}[5m])) by (job)",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "tooltip": { "mode": "multi", "sort": "desc" },
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": { "unit": "cores", "color": { "mode": "palette-classic" } },
+        "overrides": []
+      }
+    },
+    {
       "id": 11,
       "type": "row",
       "title": "Saturación — Sistema",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 27 }
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 43 }
     },
     {
       "id": 12,
       "type": "timeseries",
       "title": "Go Goroutines (Roster + Scoring)",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 28 },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 44 },
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
@@ -238,7 +321,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Uso de CPU — Node Exporter",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 28 },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 44 },
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },

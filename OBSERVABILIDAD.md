@@ -58,6 +58,8 @@ Instrumentación completa de los **4 Golden Signals** (Latencia, Tráfico, Error
 | `grpc_outbound_calls_total` | Counter | `service, method, status` | Tráfico saliente |
 | `grpc_outbound_call_duration_seconds` | Histogram | `service, method` | Latencia saliente |
 
+El middleware excluye `/metrics` y `/metrics/` para que los scrapes de Prometheus no inflen el tráfico real del gateway.
+
 ### User Service (`:8001/metrics`)
 ### Results Service (`:9104/metrics`)
 | Métrica | Tipo | Labels | Signal |
@@ -101,6 +103,15 @@ sum(rate(http_requests_total[5m])) by (path)
 histogram_quantile(0.99,
   sum(rate(http_request_duration_seconds_bucket[5m])) by (path, le))
 
+# Errores gRPC salientes desde gateway
+sum(rate(grpc_outbound_calls_total{status="error"}[5m])) by (service)
+
+# Memoria por proceso
+process_resident_memory_bytes{job=~"gateway|user-service|results-service|roster-service|scoring-service"}
+
+# CPU por proceso
+sum(rate(process_cpu_seconds_total{job=~"gateway|user-service|results-service|roster-service|scoring-service"}[5m])) by (job)
+
 # Goroutines activas (Saturación — Go)
 go_goroutines
 
@@ -138,7 +149,7 @@ backend/
 │       │   ├── datasources/ds.yml              # Prometheus como datasource
 │       │   └── dashboards/dashboards.yml       # Apunta a carpeta de dashboards
 │       └── dashboards/
-│           └── gimnasia.json                   # Dashboard 4 Golden Signals (13 paneles)
+│           └── gimnasia.json                   # Dashboard 4 Golden Signals (17 paneles)
 ├── services/
 │   ├── gateway/metrics.py                      # MetricsMiddleware + TrackedStub
 │   ├── user/metrics.py                         # MetricsInterceptor gRPC

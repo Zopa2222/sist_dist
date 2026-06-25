@@ -44,23 +44,31 @@ grpc_outbound_call_duration_seconds = Histogram(
 class MetricsMiddleware(BaseHTTPMiddleware):
     """Instrumenta todas las requests HTTP entrantes al gateway."""
 
+    @staticmethod
+    def _should_skip_path(path: str) -> bool:
+        return path.rstrip("/") == "/metrics"
+
     async def dispatch(self, request: Request, call_next):
-        if request.url.path == "/metrics":
+        if self._should_skip_path(request.url.path):
             return await call_next(request)
 
         start = time.perf_counter()
         path = request.url.path
         method = request.method
 
-        response = await call_next(request)
-
-        duration = time.perf_counter() - start
-        status = str(response.status_code)
-
-        http_requests_total.labels(method=method, path=path, status_code=status).inc()
-        http_request_duration_seconds.labels(method=method, path=path).observe(duration)
-
-        return response
+        status = "500"
+        try:
+            response = await call_next(request)
+            status = str(response.status_code)
+            return response
+        finally:
+            duration = time.perf_counter() - start
+            http_requests_total.labels(
+                method=method, path=path, status_code=status
+            ).inc()
+            http_request_duration_seconds.labels(method=method, path=path).observe(
+                duration
+            )
 
 
 class TrackedStub:

@@ -46,12 +46,23 @@ class MetricsInterceptor(grpc.ServerInterceptor):
         )
 
     @staticmethod
+    def _status_from_context(context) -> str:
+        code_getter = getattr(context, "code", None)
+        code = code_getter() if callable(code_getter) else None
+        if code is None:
+            state = getattr(context, "_state", None)
+            code = getattr(state, "code", None)
+        return "error" if code not in (None, grpc.StatusCode.OK) else "ok"
+
+    @staticmethod
     def _wrap(behavior, method_name: str):
         def wrapper(request, context):
             start = time.perf_counter()
             status = "ok"
             try:
-                return behavior(request, context)
+                response = behavior(request, context)
+                status = MetricsInterceptor._status_from_context(context)
+                return response
             except Exception:
                 status = "error"
                 raise
