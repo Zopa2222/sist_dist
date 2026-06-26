@@ -255,10 +255,14 @@ conectar un receiver real es cambiar la sección `receivers` del YAML.
 | `grpc_outbound_call_duration_seconds` | Histogram | `service, method` |
 
 ### User (`:8001`) · Results (`:9104`)
+| Métrica | Tipo | Labels |
+|---|---|---|
 | `grpc_requests_total` | Counter | `method, status` |
 | `grpc_request_duration_seconds` | Histogram | `method` |
 
 ### Roster (`:9102`) · Scoring (`:9103`)
+| Métrica | Tipo | Labels |
+|---|---|---|
 | `grpc_requests_total` | Counter | `method, status` |
 | `grpc_request_duration_seconds` | Histogram | `method` |
 | `go_goroutines`, `process_*` | Gauge | runtime Go (Saturación, automático) |
