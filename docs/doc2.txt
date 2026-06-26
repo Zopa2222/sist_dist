@@ -1,0 +1,501 @@
+SEMANA 11 · UNIDAD 5
+
+Observabilidad: Actuar
+
+Grafana, SLOs, alertas, tracing distribuido y Loki: el stack completo para
+operar sistemas en producción.
+
+SISTEMAS DISTRIBUIDOS Y ESCALABLES · UFRO · 2026
+APERTURA
+
+Cuatro bloques: ver, actuar, rastrear,
+centralizar
+
+S10 · ya hecho Instrumentación: /metrics + counters, gauges, histogramas en Prometheus desde cada servicio Go.   listo
+
+01  ¿CÓMO VISUALIZAMOS LOS DATOS?                                  Grafana
+
+    Grafana: data sources, panels, dashboards, variables.
+
+02  ¿CUÁNDO DESPERTAMOS A ALGUIEN?                                 Alertas + SLOs
+
+    Filosofía de alertas, SLIs, SLOs, error budgets, burn rate.
+
+03  ¿POR QUÉ TARDÓ ESTE REQUEST?                                   Distributed Tracing
+
+    Distributed tracing, spans, contexto, OpenTelemetry, Jaeger.
+
+04  ¿QUÉ DIJO EXACTAMENTE ESTE SERVICIO?                           Logs + Stack
+
+    Logs centralizados con Loki. El stack completo: PLG + Jaeger.
+GRAFANA
+
+Así se ve un dashboard en producción
+GRAFANA
+
+Grafana no almacena datos: consulta
+donde ya están
+
+                                                                                           GRAFANA
+
+                                                           visualización + dashboards
+
+                    Prometheus                                                                Loki                               Tempo
+
+                        métricas · PromQL                                                            logs · LogQL           traces · TraceQL
+
+No es una base de datos                                    CADA PANEL = UNA QUERY AL DATA SOURCE · GRAFANA NO GUARDA NADA
+
+Si Prometheus cae, Grafana no puede mostrar métricas. Son  Multi-datasource                                                 Cada panel = una query
+sistemas independientes.
+                                                           Un solo dashboard puede mezclar métricas de Prometheus, logs de  Cada visualización ejecuta una query PromQL, LogQL o TraceQL en
+                                                           Loki y traces de Tempo.                                          tiempo real al abrir el dashboard.
+
+                                                                                        grafana.com/docs/grafana/latest/
+GRAFANA
+
+Tipos de panel: cuándo usar cada uno
+
+Time series Tendencias en el tiempo                                                             Stat Un solo número ahora mismo
+
+El panel principal de cualquier dashboard. Muestra la evolución de una métrica. Ideal para ver  Para el header del dashboard. Estado inmediato de un servicio. Verde/rojo según threshold
+cuándo empezó un problema.                                                                      configurado.
+
+   requests/s en las últimas 24h                                                                   Error rate actual: 0.3%
+
+Gauge Uso vs capacidad                                                                          Heatmap Distribución de latencia a lo largo del tiempo
+Cuando hay un máximo claro. CPU, memoria, disco. El arco muestra qué tan cerca está del         La forma más poderosa de ver latencia. No solo el percentil, sino toda la distribución. Los
+límite.                                                                                         outliers son visibles como puntos calientes.
+
+CPU: 72% de 100%                                                                                Histogram buckets de p50/p95/p99
+GRAFANA
+
+Gauge: uso vs capacidad
+GRAFANA
+
+Variables: un dashboard para todos los servicios
+
+EL PROBLEMA SIN VARIABLES                                                                    QUERIES CON VARIABLES
+
+5 servicios en el proyecto = 5 dashboards idénticos con el nombre del servicio hardcodeado.         TRÁFICO DEL SERVICIO SELECCIONADO
+Cuando agregan un servicio nuevo, crean un sexto dashboard manualmente.                                rate(http_requests_total{ service="$service" }[5m])
+
+CON VARIABLES                                                                                       ERROR RATE POR INSTANCIA
+                                                                                                       sum(rate(errors_total{ service="$service", instance="$instance" }[5m]))
+Un solo dashboard con un dropdown $service. Grafana rellena automáticamente los valores
+desde Prometheus. Nuevo servicio = aparece solo en el dropdown.                                     P99 DE LATENCIA
+                                                                                                       histogram_quantile(0.99, rate( http_request_duration_seconds_bucket{ service="$service" }[5m] )
+                                                                                                       )
+
+Variable $service populada con:
+label_values(http_requests_total, service)
+02 ALERTAS + SLOS
+      ¿Cuándo despertamos a alguien?
+     Ya visualizamos los datos en Grafana. Ahora la pregunta cambia: ¿qué condición justifica interrumpir a una persona?
+"Toda alerta debe requerir acción. Llamar a un humano es un
+uso muy costoso del tiempo de un empleado."
+
+Google SRE Book, "Monitoring Distributed Systems" · sre.google/sre-book/monitoring-distributed-systems/
+
+         ESCENARIO
+
+   Son las 3am. Tu teléfono suena. CPU al 85%. El servicio responde perfectamente. ¿Valió la
+   pena?
+ALERTAS + SLOS
+
+Alertar en síntomas, no en causas
+
+MAL: ALERTAR EN CAUSAS                                                        BIEN: ALERTAR EN SÍNTOMAS
+
+CPU > 80%                                                                     Error rate > 1% por 5 min
+
+El usuario no percibe CPU al 80%. El servicio puede responder perfectamente.  El usuario está recibiendo errores ahora mismo. Requiere acción inmediata.
+
+Memoria > 70%                                                                  p99 > 2s por 10 min
+
+Java siempre tiene alta memoria. Falso positivo casi garantizado.              El 1% de usuarios espera más de 2 segundos. Degradación visible para el cliente.
+
+Disco > 60%                                                                    SLO burn rate > 10x
+
+Demasiado temprano. No hay urgencia: igual faltan horas o días.                El error budget se agota 10 veces más rápido de lo esperado. Urgente.
+
+                                                                              "¿Qué está roto, y por qué? Lo primero indica síntomas; lo segundo indica causas. Alerta en síntomas."
+
+                                                                              Google SRE Book
+ALERTAS + SLOS
+
+SLIs y SLOs: el lenguaje de la
+confiabilidad
+
+               SLI                                                                                 SLO           Error Budget
+
+               medición    objetivo                                                                              tolerancia
+
+SLI = medidor de combustible. SLO = nivel mínimo que prometiste mantener. Error Budget = cuánto puedes gastar antes de romper esa promesa.
+
+SLI            "una medida cuantitativa cuidadosamente definida de algún aspecto del nivel de servicio que se    fracción de requests con latencia < 200ms en los últimos 5 minutos
+               provee"
+Service Level                                                                                                    rate(http_requests_total{status!~"5.."}[5m]) / rate(http_requests_total[5m])
+Indicator
+
+SLO            "un valor objetivo o rango de valores para un nivel de servicio medido por un SLI"                99.9% de requests < 200ms durante un mes calendario
+
+Service Level                                                                                                    Target: 0.999
+Objective
+
+SLA VS SLO SLA = el contrato legal con el cliente (con penalidades económicas). SLO = la meta interna. El SLO siempre es más exigente que el SLA.
+
+                                                                                                               Google SRE Book, "Service Level Objectives" · sre.google/sre-book/service-level-objectives/
+ALERTAS + SLOS
+
+Error Budget: cuánto fallo puedes
+permitirte
+
+EL BUDGET ES UN TANQUE QUE SE VA VACIANDO
+
+                                           El mismo tanque en 3 escenarios
+
+       72%                                 burn rate 1 burn rate 5 burn rate 10     EL CÁLCULO DEL BUDGET
+                                           gasto normal 5× más rápido 10×  3 días
+     budget restante                                                                SLO: 99.9% de requests exitosos
+                                                                                    Error budget: 0.1%
+tasa de fuga = burn rate                                                            0.1% × 30d × 24h × 60min
+
+                                                                                    = 43.2 minutos / mes
+
+                                                                                    Un incidente de 30 min consume el 70% del budget. Quedan 13.2 min para el resto del mes.
+
+                                                                                    EL CAMBIO DE MENTALIDAD
+
+                                                                                    Budget positivo  los deploys son seguros, se puede innovar.
+                                                                                    Budget agotado  freeze: priorizar confiabilidad sobre features.
+
+                                                                                   "Es a la vez poco realista e indeseable insistir en que los SLOs se cumplan el 100% del tiempo." Google SRE Book
+ALERTAS + SLOS
+
+Burn rate: alertar antes de que se agote
+el budget
+
+¿QUÉ ES BURN RATE?                                                                  ALERTA DE BURN RATE EN PROMQL
+
+Burn rate = qué tan rápido se gasta el error budget comparado con lo esperado.                  # SLO: 99.9% de requests exitosos
+burn rate 1 Gasto exactamente al ritmo del SLO. Budget dura el mes completo.                    # Alerta si burn rate > 14.4 en 1h
+                                                                                                # 14.4 = budget mensual agotado en 2 días  urgente
+burn rate 5 Gasto 5x más rápido. El budget de 30 días dura 6 días.                              # derivación: 30 días ÷ 14.4 = 2.08 días
+
+burn rate 10 Gasto 10x. El budget de 30 días se agota en 3 días. Alerta.                      (1 - sum(rate(
+                                                                                                  http_requests_total
+                                                                                                  {status!~"5.."}[1h])) /
+
+                                                                                              sum(rate(http_requests_total[1h])))
+                                                                                              /
+                                                                                              (1 - 0.999) > 14.4
+
+                                                                                        Si el error rate actual excede 14.4x el budget esperado, la alerta se dispara. Burn rate alto en ventana corta = urgente.
+
+"alerting on SLOs" usando burn rate es la señal correcta para despertar a alguien.
+
+Google SRE Workbook · sre.google/workbook/alerting-on-slos/
+ALERTAS + SLOS
+
+Alertmanager: routing, grouping,
+inhibition
+
+Prometheus     Alertmanager                                             Grouping                                                                              Routing                                  Receivers
+
+evalúa reglas         routing                                         agrupa alertas                                                                          jerarquía                                     Slack
+     cada 1m         grouping                                             similares                                                                          de matchers                                 PagerDuty
+                    inhibition
+                                                                                                                                                                                                            email
+
+GROUPING                                                              INHIBITION                                                                             CONFIG DE ROUTING
+
+"categoriza alertas de naturaleza similar en una sola notificación."  "suprimir notificaciones para ciertas alertas si otras alertas ya estan                    route:
+                                                                      activas." Si el cluster entero esta caido, no enviar una alerta por cada                     group_by: ['alertname', 'service']
+   Sin grouping: 10 réplicas caen  10 mensajes en 5s.                 servicio.                                                                                    receiver: 'slack-general'
+   Con grouping: 1 notificación con el resumen.                                                                                                                    routes:
+                                                                                                                                                                     - matchers:
+prometheus.io/docs/alerting/latest/alertmanager/                                                                                                                       - severity = critical
+                                                                                                                                                                       receiver: 'pagerduty'
+
+IMPORTANTE Las reglas de alerta van en la config de Prometheus (.rules.yml). El Alertmanager solo recibe las alertas disparadas y decide a quién enviarlas.
+ALERTAS + SLOS
+
+Así se ve una alerta en producción
+
+PagerDuty es el receiver más común en equipos de on-call. Cuando
+Alertmanager dispara una alerta con severity=critical, llega al teléfono del
+ingeniero de turno.
+
+     Escalation policy
+
+   Si nadie responde en 5 min, escala al siguiente nivel.
+
+     Acknowledge
+
+   El ingeniero confirma que está atendiendo el incidente.
+
+     Resolve
+
+   Cuando la métrica vuelve al rango normal, la alerta se resuelve sola.
+03 DISTRIBUTED TRACING
+      ¿Por qué tardó este request?
+
+     Sabemos alertar cuando algo falla. Pero las alertas nos dicen QUÉ está mal, no DÓNDE está el problema dentro del
+     sistema.
+DISTRIBUTED TRACING
+
+El límite de las métricas: saben QUÉ, no DÓNDE
+
+DASHBOARD DE GRAFANA MUESTRA                               CON DISTRIBUTED TRACING                                                                       8.21s
+     p99 latencia · payments-service                       api-gateway
+
+  8.2s                                                     payments                                                                                      8.19s
+
+     normal: 80ms                                          inventory                                                                                     7.80s
+PREGUNTAS QUE LAS MÉTRICAS NO RESPONDEN
+                                                           db:query                                                                                      7.75s
+? ¿Qué request específico tardó 8s?
+                                                              El span db:query tardó 7.75s de los 8.21s totales. La query de stock timeout en Postgres.
+? ¿En qué línea de código se fue el tiempo?                Las metricas dicen QUE esta mal. Los traces dicen DONDE esta mal.
+
+? ¿Fue la DB, la cola, o el servicio externo?
+
+? ¿Cuáles de los 10 parámetros del request son distintos?
+DISTRIBUTED TRACING
+
+Traces, spans y context propagation
+
+     ANALOGÍA ANTES DE LOS CONCEPTOS                                                                                           ÁRBOL DE SPANS: UN REQUEST REAL                          210ms
+                                                                                                                                    api-gateway: POST /checkout                         180ms
+   Un trace es como el número de seguimiento de un paquete: el mismo ID viaja a través de cada                                            orders: CreateOrder                           120ms
+   servicio. Cada servicio registra su operación (span) con ese ID y lo pasa al siguiente.                                                     inventory: CheckStock                    108ms
+                                                                                                                                                    db: SELECT stock WHERE ...
+     Trace                                                                                                                                     payments: Charge                          45ms
+                                                                                                                                                    stripe: /v1/charges                  38ms
+    "el camino de un request a traves de tu aplicacion"
+    Coleccion de spans que forman un arbol. Un trace_id los une a todos.
+
+     Span
+
+    "una unidad de trabajo u operacion. Los spans son los bloques constructivos de los traces"
+    Tiene nombre, timestamp de inicio/fin, atributos, y puede tener spans hijos.
+
+     Context Propagation
+
+    "el concepto central que habilita el Distributed Tracing. Permite que los spans se correlacionen entre si sin importar
+    donde se generen"
+    Service A pone el trace_id en el header HTTP. Service B lo lee y crea un span hijo con el mismo ID. Así se arma el árbol.
+
+OpenTelemetry docs · opentelemetry.io/docs/concepts/signals/traces/
+
+                                                                                                                               W3C traceparent header propagado en cada llamada:
+                                                                                                                               00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+                                                                                                                               version · trace_id (32 hex) · span_id · flags
+DISTRIBUTED TRACING
+
+OpenTelemetry: el estándar, no la
+herramienta
+
+ANTES DE OTEL (~2019)                                                                   CON OTEL
+
+Jaeger SDK, Zipkin SDK, Datadog SDK -- cada vendor tenía su propia API. Instrumentabas  Una sola API estándar para instrumentar. El backend (Jaeger, Tempo, Datadog, Honeycomb)
+con Jaeger y si tu empresa cambiaba a Datadog, reescribías todo el código de            se configura en un archivo -- no en el código. Cambias el exporter, no la instrumentación.
+instrumentación.
+
+                                                         TU CÓDIGO                                                                                  BACKEND
+
+                                   tracer.Start()                                                                                                   Jaeger
+                                       span.End()                                                                                                    Tempo
+                                                                                                                                                   Datadog
+                              span.SetAttributes()                                                                                                Honeycomb
+                               mismo en todos los lenguajes
+                                                                                        EXPORTER (CONFIG)
+Especificación
+                                                                    SDKs                                                                          Collector
+Define qué significa Trace, Span, Attribute. El contrato que todos
+cumplen.                                                            Implementaciones en Go, Java, Python, JS, Rust... misma API, todos los        Proceso opcional que recibe señales y las reenvía. Útil para transformar o
+                                                                    lenguajes.                                                                    agregar antes de enviar al backend.
+
+                                                                    opentelemetry.io · CNCF project (mismo paraguas que Kubernetes y Prometheus)
+DISTRIBUTED TRACING
+
+OpenTelemetry en Go: instrumentar y propagar
+
+CREAR UN SPAN                                                                  1. INICIALIZAR TRACERPROVIDER (OBLIGATORIO PRIMERO)
+
+     // Inicializar el tracer                                                        // Sin esto, otel.Tracer() devuelve no-op -- los spans se pierden
+                                                                                    exp, _ := otlptracehttp.New(ctx)
+    tracer := otel.Tracer("orders-service")                                         tp := sdktrace.NewTracerProvider(
+
+     // Iniciar un span                                                                 sdktrace.WithBatcher(exp),
+                                                                                        sdktrace.WithSampler(
+    ctx, span := tracer.Start(ctx, "process-order")
+    defer span.End() //  CRÍTICO: sin esto el span no aparece en Jaeger                     sdktrace.TraceIDRatioBased(0.1)), // 10% sampling
+                                                                                    )
+     // Agregar atributos                                                           otel.SetTracerProvider(tp)
+
+    span.SetAttributes(                                                       Sin sampling: 100% de requests satura Jaeger en producción. 10% es el default seguro.
+        attribute.String("order.id", orderID),
+        attribute.Int("items.count", len(items)),                              2. PROPAGACION AUTOMATICA CON OTELHTTP
+
+    )                                                                                // Servidor: leer contexto del header
+
+     // Registrar un error                                                         mux.Handle("/order",
+                                                                                       otelhttp.NewHandler(handler, "order"))
+    span.RecordError(err)
+                                                                                     // Cliente: enviar contexto en el header
+
+                                                                                   client := http.Client{
+                                                                                       Transport: otelhttp.NewTransport(
+                                                                                          http.DefaultTransport),
+
+                                                                                   }
+
+                                                                         opentelemetry.io/docs/languages/go/ · go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+DISTRIBUTED TRACING
+
+Jaeger: el waterfall view explica todo
+
+Trace: POST /checkout Duration: 8.21s Spans: 6 · Services: 4                            POSTGRES
+
+                    0ms         2.05s                         4.10s       6.15s  8.21s  SELECT stock
+
+                                                                                        duración: 7.64s
+
+api-gateway         8.21s
+POST /checkout
+
+  orders                 8.05s                                                          db.system
+
+                                                                                        postgresql
+  CreateOrder
+                                                                                        db.statement
+  inventory              7.80s
+                                                                                        SELECT id, qty FROM stock WHERE sku IN (...)
+
+  CheckStock                                                                            db.rows_affected
+
+  postgres               7.64s                                                          2
+
+                                                                                        db.duration_ms
+  SELECT stock
+                                                                                        7 780  cuello de botella
+  payments                                                                       0.21s
+                                                                                 0.18s
+
+  ChargeCard
+
+  stripe-api
+
+
+  POST /v1/charges
+
+                                click en un span para ver sus atributos                 94% del tiempo total. El query de stock es el cuello de botella.
+04 LOGS + STACK COMPLETO
+      ¿Qué dijo exactamente este servicio?
+
+     Los traces nos dicen dónde está el cuello de botella. Los logs nos dicen exactamente qué pasó dentro de ese
+     servicio.
+LOGS + STACK
+
+Logs en distribuido: el problema del grep en 10 maquinas
+
+SIN LOGS CENTRALIZADOS                                                                       SOLUCION: STRUCTURED LOGGING + TRACE_ID
+
+1. En Kubernetes: el pod que falló ya se reinició. Los logs se perdieron para siempre.            // Log estructurado en Go (zerolog)
+2. 10 servicios, cada uno escribe en su propio stdout o archivo
+3. Un request pasa por 6 servicios. Error en inventory-api. ¿Cómo llegué desde api-gateway?      log.With()
+4. grep en 6 terminales distintas, cada una con un formato diferente                                 .Str("trace_id",
+                                                                                                         span.SpanContext().TraceID().String())
+                                                                                                     .Str("order_id", orderID)
+                                                                                                     .Str("service", "inventory")
+                                                                                                     .Err(err).Msg("failed to check stock")
+
+                                                                                             CON TRACE_ID EN EL LOG
+
+                                                                                             En Grafana: ir de una alerta al trace en Jaeger. Del trace_id, buscar todos los logs con ese ID en Loki. El camino
+                                                                                             completo del request en segundos.
+LOGS + STACK
+
+Loki: "like Prometheus, but for logs"
+
+ DIFERENCIA CLAVE VS ELK (Elasticsearch + Kibana -- stack alternativo, más potente pero                     LOGQL BÁSICO
+ costoso)
+                                                                                                                 Filtrar por servicio y nivel
+ Loki NO indexa el contenido de los logs                                                                        {service="orders", level="error"}
+
+ Solo indexa los labels. Buscar en el contenido usa grep distribuido.                                          Selector de labels entre {}. Devuelve todas las lineas de log que coincidan.
+
+ Resultado: mucho más barato y eficiente                                                                         Buscar texto dentro de los logs
+                                                                                                                {service="orders"} |= "failed to check stock"
+ ELK indexa todo. Con Loki, el costo crece con los labels, no con el volumen.
+                                                                                                               |= es grep. Filtra lineas que contengan el string.
+ El mismo modelo de labels que Prometheus
+                                                                                                                 Buscar por trace_id (JSON)
+ Los labels de Loki son iguales a los de Prometheus. El mismo servicio, el mismo label.                         {service="orders"} | json
+
+"Como Prometheus, pero para logs."                                                                                  | trace_id="4bf92f3577b34da6"
+
+Grafana Loki · grafana.com/docs/loki/latest/                                                                   | json parsea el log como JSON. Permite filtrar por cualquier campo.
+
+AGENTE DE LOGS RECOMENDADO (2026)
+
+Grafana Alloy, sucesor de Promtail (en mantenimiento desde 2024). Retrocompatible con configs de Promtail.
+LOGS + STACK
+
+El stack completo: los 3 pilares tienen
+herramientas
+
+ orders-api            SERVICIOS GO (instrumentados con OTel + client_golang)                                                         payments-api
+
+       :8080                                            inventory-api                                                                        :8082
+
+/metrics (pull)                                                       :8081
+
+     Prometheus                                                        logs stdout (push via Grafana Alloy)                                         spans OTLP (push)
+
+        scrape + TSDB                                                                                          Loki                                                    Jaeger / Tempo
+
+                                                                                                                     log aggregation                                       trace storage
+
+                                                                       GRAFANA · metrics | logs | traces en un solo lugar
+
+Metrics                                                                Logs                                                                         Traces
+
+Prometheus + PromQL                                                    Loki + LogQL                                                                 OTel + Jaeger
+
+client_golang expone /metrics · Prometheus scrape · Grafana visualiza  zerolog escribe JSON · Grafana Alloy envía a Loki · Grafana busca con LogQL  otelhttp crea spans · OTel exporter envia a Jaeger · Jaeger waterfall
+
+                       Sridharan, Distributed Systems Observability · Majors, Fong-Jones, Miranda · Observability Engineering, O'Reilly 2022
+LOGS + STACK
+
+El stack mínimo: cómo se implementa en producción
+
+DOCKER-COMPOSE.YML (SERVICIOS DE OBSERVABILIDAD)                                      PROMETHEUS.YML
+
+         YAML                                                                               YAML
+
+         prometheus:                                               
+            image: prom/prometheus:latest
+            volumes:                                                               global:
+               - ./prometheus.yml:/etc/prometheus/prometheus.yml                      scrape_interval: 15s
+            ports: ["9090:9090"]
+                                                                                   scrape_configs:
+         grafana:                                                                     - job_name: orders-api
+            image: grafana/grafana:latest                                                 static_configs:
+            volumes:                                                                         - targets: ["orders-api:8080"]
+               - ./grafana/provisioning:/etc/grafana/provisioning                     - job_name: inventory-api
+            ports: ["3000:3000"]                                                          static_configs:
+                                                                                             - targets: ["inventory-api:8081"]
+         loki:                                                                        - job_name: payments-api
+            image: grafana/loki:latest                                                    static_configs:
+            ports: ["3100:3100"]                                                             - targets: ["payments-api:8082"]
+
+         alloy:                                                                       ALLOY-CONFIG.ALLOY (LOGS  LOKI)
+            image: grafana/alloy:latest
+                                                                                   Grafana se conecta a Prometheus y Loki vía grafana/provisioning/datasources/ds.yaml. Variables de entorno en cada
+                                                                                   servicio Go: OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+
+                                                                   
+

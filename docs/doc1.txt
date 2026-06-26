@@ -1,0 +1,438 @@
+SEMANA 10 · UNIDAD 5
+
+Observabilidad: Instrumentar
+
+Por qué quedamos ciegos en distribuido, cómo Prometheus modela el
+tiempo, y cómo exponer métricas desde Go.
+
+SISTEMAS DISTRIBUIDOS Y ESCALABLES · UFRO · 2026
+APERTURA
+
+Tres bloques, una pregunta: ¿qué está
+pasando?
+
+                ¿POR QUÉ LOGS NO ALCANZAN?                                  El Problema
+                                                                            Prometheus
+01 El problema de operar en la oscuridad. Los 3 pilares de observabilidad.  Instrumentar en Go
+
+                ¿CÓMO MODELA PROMETHEUS EL TIEMPO?
+
+02 Tipos de métricas, data model, pull model, PromQL básico.
+
+                ¿CÓMO INSTRUMENTAMOS EN GO?
+
+03 client_golang: counter, gauge, histogram, exponer /metrics.
+EL PROBLEMA
+
+A las 3am, el p99 subió a 8 segundos.
+¿Qué hace el equipo?
+
+Cliente                                                                                                       postgres
+
+  8s     api-gw  orders  inventory                                                          payments  notify     ?
+
+           ?       ?        ?                                                                  ?        ?
+
+                 5 servicios, 1 base de datos. El request tardó 8s. ¿En cuál de los 6 se fue el tiempo?
+
+SIN OBSERVABILIDAD                                                                          CON OBSERVABILIDAD
+
+SSH a cada máquina. grep ERROR *.log en 6 terminales. Scroll infinito. Sin contexto de qué  Dashboard: latencia de inventory subió de 20ms a 7.8s hace 12 minutos. La query de stock
+request fue.                                                                                timeout en Postgres.
+"Los logs, las métricas y los traces son frecuentemente
+conocidos como los tres pilares de la observabilidad. Si
+bien el simple acceso a logs, métricas y traces no
+necesariamente hace que los sistemas sean más
+observables, estas son herramientas poderosas que, si
+se comprenden bien, pueden desbloquear la capacidad
+de construir mejores sistemas."
+
+-- Cindy Sridharan, Distributed Systems Observability, O'Reilly, 2018
+EL PROBLEMA
+
+Los 3 pilares: cada uno responde una
+pregunta distinta
+
+Logs      "Un registro inmutable de eventos discretos marcados con tiempo  PREGUNTA                                                                CUÁNDO
+          que ocurrieron a lo largo del tiempo."
+                                                                           ¿Qué pasó exactamente?                                                  Debugging de un error específico. La cola de eventos de un proceso.
+
+                                                                                                                                                   Loki · ELK · Splunk
+
+Métricas  "Representaciones numéricas de datos medidos a través de         PREGUNTA                                                                CUÁNDO
+          intervalos de tiempo."
+                                                                           ¿Qué tan bien funciona ahora?                                           Monitorear la salud del sistema. Detectar degradación. Alertar.
+
+                                                                                                                                                   Prometheus · VictoriaMetrics
+
+Traces    "El camino de un request a través de tu aplicación."             PREGUNTA                                                                CUÁNDO
+
+                                                                           ¿Por qué tardó este request?                                            Latencia alta. Encontrar el cuello de botella entre múltiples servicios.
+
+                                                                                                                                                   Jaeger · Zipkin · Tempo
+
+                                                                Sridharan, Distributed Systems Observability, O'Reilly, 2018 · OpenTelemetry docs
+EL PROBLEMA
+
+Por qué métricas son la base del monitoreo en producción
+
+EL PROBLEMA CON LOGS PARA MONITOREO                                                        MÉTRICAS: COSTO CONSTANTE
+
+10 req/s  10 líneas de log por segundo                                                     10 req/s  un contador que vale 10
+
+10k req/s  10,000 líneas de log por segundo                                                10k req/s  el mismo contador, ahora vale 10000
+
+costo  crece linealmente con el tráfico                                                    costo  igual sin importar el tráfico
+
+"¿Cuántos errores 500 hubo en la última hora?"  escanear millones de líneas. Lento, caro,      "Los logs de eventos brillan cuando se trata de proveer información valiosa junto con abundante
+inaplicable a las 3am.                                                                         contexto sobre la cola larga que los promedios y percentiles no exponen."
+
+                                                                                                  Sridharan, Distributed Systems Observability
+
+                                                                                           Regla práctica: métricas para saber QUÉ pasa (operación) · logs para saber POR QUÉ (debugging)
+EL PROBLEMA
+
+Métricas operacionales  event
+tracking  logs
+
+Event tracking / Product        EJEMPLO                                                                                 PREGUNTA QUE RESPONDE
+analytics                       "usuario_registrado", "checkout_iniciado", "plan_upgrade"
+                                                                                                                        ¿Qué hizo este usuario? ¿En qué paso del funnel abandonó?
+Mixpanel · Amplitude · Segment  Eventos discretos con propiedades ricas. Alta cardinalidad.
+· PostHog
+
+Logs estructurados              EJEMPLO                                                                                 PREGUNTA QUE RESPONDE
+                                { "event": "user_registered", "user_id": "u_123", "country": "CL", "trace_id": "abc" }
+Loki · ELK · Splunk                                                                                                     ¿Qué pasó exactamente con este request / este usuario?
+                                Eventos discretos con contexto completo. Cada línea es un hecho.
+
+Métricas operacionales          EJEMPLO                                                                                 PREGUNTA QUE RESPONDE
+(Prometheus)                    registrations_total  1234 (un número, sin identidad de usuario)
+                                                                                                                        ¿Cuántos registros por segundo? ¿El sistema está sano ahora mismo?
+Prometheus · VictoriaMetrics    Agregados numéricos de baja cardinalidad. Costo constante.
+
+En este curso: métricas operacionales con Prometheus. Event tracking y logs quedan fuera del scope de la entrega aunque los tres conviven en producción.
+"Si solo puedes medir cuatro métricas de tu sistema
+orientado al usuario, enfócate en estas cuatro."
+
+-- Google SRE Book, 'Monitoring Distributed Systems', 2016 sre.google/sre-book/monitoring-distributed-
+systems/
+EL PROBLEMA
+
+Los 4 Golden Signals: el estado de un
+servicio desde afuera
+
+Latency     "El tiempo que toma atender un request. Es importante distinguir entre la latencia de los requests exitosos p99 de /api/checkout: 250ms. Un 500 que tarda 8ms no debe inflar el p99.
+
+Latencia    y la latencia de los requests fallidos."                                                                  http_request_duration_seconds (histogram)
+
+Traffic     "Una medida de cuánta demanda se está ejerciendo sobre tu sistema, expresada en una métrica de alto       requests/s en el servicio de pagos. Mensajes/s procesados por el worker.
+            nivel específica del sistema."
+Tráfico                                                                                                               http_requests_total (counter + rate())
+
+Errors      "La tasa de requests que fallan, ya sea de forma explícita (por ejemplo, HTTP 500), implícita o por       % de respuestas con status 5xx. También 200 con body vacío cuando no debería serlo.
+            política."
+Errores                                                                                                               http_requests_total{status=~"5.."}
+
+Saturation  "Qué tan 'lleno' está tu servicio. Una medida de la fracción de tu sistema, enfatizando los recursos más  CPU al 95%, goroutines al límite del pool, disco a 90%.
+            limitados."
+Saturación                                                                                                            go_goroutines (gauge), node_cpu_seconds_total
+
+            Google SRE Book, "Monitoring Distributed Systems", sre.google/sre-book/monitoring-distributed-systems/, 2016
+EL PROBLEMA
+
+USE Method: cuando el problema está
+en la infraestructura
+
+GOLDEN SIGNALS                                                           USE METHOD BRENDAN GREGG
+
+Perspectiva del usuario                                                  Perspectiva de los recursos físicos
+
+¿El servicio responde bien? Latencia, errores, tráfico.                  ¿La infraestructura tiene capacidad? CPU, memoria, disco, red.
+
+                                                         "Para cada recurso, verifica utilización, saturación y errores."
+
+                                                                                        Brendan Gregg, brendangregg.com/usemethod.html
+
+¿QUÉ CUENTA COMO UN "RECURSO"?                                                                                                                          
+
+                                                            Memoria                Disco                         Red                                 Bus de I/O
+
+                                CPU                      RAM disponible  I/O de lectura/escritura  ancho de banda, paquetes                      interconexión interna
+
+                    ciclos de cómputo
+
+                                                         "resuelve alrededor del 80% de los problemas de servidor con el 5% del esfuerzo" Gregg
+EL PROBLEMA
+
+U · S · E: los tres ejes aplicados a cada
+recurso
+
+U Utilización  "el tiempo promedio que el recurso estuvo ocupado atendiendo trabajo"                                CPU CPU ocupada el 72% del tiempo en los últimos 5 minutos
+
+                                                                                                                   rate(node_cpu_seconds_total{mode!="idle"}[5m])
+
+S Saturación   "el grado en que el recurso tiene trabajo adicional que no puede atender, frecuentemente encolado"   CPU run queue de 8 procesos esperando en un servidor de 4 cores
+
+                                                                                                                   node_load1 (si > nº de CPUs, hay saturación)
+
+                                                                                                                    Este "Saturation"  Saturation de Golden Signals. Aquí es cola del recurso físico; allá es capacidad del servicio.
+
+E Errors       "el conteo de eventos de error del recurso"                                                          Red paquetes descartados o con error en la interfaz de red
+
+                                                                                                                   node_network_transmit_errs_total
+
+node_exporter expone todas estas métricas automáticamente sin modificar el código de la aplicación. Solo hay que agregarlo como target en Prometheus.
+
+                                                                                                                                                       Brendan Gregg, brendangregg.com/usemethod.html
+EL PROBLEMA
+
+USE en distribuido: un node_exporter
+por nodo
+
+LO QUE PROMETHEUS VE CADA NODO ES UNA TIME SERIES DISTINTA                                           MAX() BY (INSTANCE) CORRECTO
+
+node_cpu_utilization{ instance="nodo-1:9100" } 0.22                                                       # nodo más cargado
+node_cpu_utilization{ instance="nodo-2:9100" } 0.96  hot node 
+node_cpu_utilization{ instance="nodo-3:9100" } 0.18                                                      max(node_cpu_utilization) by (instance)
+
+AVG() PELIGROSO                                                                                           # alerta si CUALQUIER nodo > 80%
+
+0.45                                                                                                     node_cpu_utilization > 0.8
+
+(0.22 + 0.96 + 0.18) ÷ 3 = 0.45. Parece normal. El nodo-2 está a punto de colapsar y el promedio lo
+esconde.
+
+node_exporter corre en cada nodo del cluster. En Kubernetes se despliega como un DaemonSet automáticamente un pod por nodo, sin configuración manual.
+PROMETHEUS
+
+¿Qué es Prometheus?
+
+                                                                                   EL ECOSISTEMA
+
+DEFINICIÓN OFICIAL
+
+"Un toolkit de monitoreo y alertas de código abierto, originalmente construido en
+SoundCloud."
+
+prometheus.io/docs/introduction/overview/
+
+ORIGEN                                                                                                                                                                                                              Tu servicio
+
+2012 creado en SoundCloud para monitorear microservicios                                                                                                                                                  GET /metrics  texto plano
+2016 donado a la CNCF (Cloud Native Computing Foundation)
+2018 segundo proyecto graduado de CNCF, después de Kubernetes                                                                                                                                                          scrape cada 15s
+
+5 CARACTERÍSTICAS CLAVE                                                                                                                                            Grafana                                   Prometheus Server
+
+01 TSDB multidimensional métricas con labels arbitrarios                                                                                                                                    dashboards  TSDB · PromQL · scrape engine
+02 PromQL lenguaje de consulta propio
+03 Pull model scrape HTTP cada N segundos                      prometheus.io/docs/introduction/overview/ · CNCF Graduated Project                                                                                                                                     Alertmanager
+04 Sin dependencias externas binario único
+05 Alertmanager integrado para routing de alertas                                                                                                                                                                                                                            email · Slack · PagerDuty
+PROMETHEUS
+
+Prometheus tiene 4 tipos de métricas:
+uno para cada situación
+
+TIPO       COMPORTAMIENTO                                     CUÁNDO USARLO                                      GO API
+                                                                                                                   NewCounter / Inc()
+Counter    Solo sube. Se resetea a 0 si el proceso reinicia.   Cosas que se acumulan: requests, errores, bytes
+Gauge                                                          enviados
+Histogram
+Summary    Sube y baja. Valor puntual en el tiempo.           Estado actual: goroutines, memoria, queue length,  NewGauge / Set() Add() Sub()
+                                                              temperatura
+
+           Cuenta observaciones en buckets predefinidos.      Distribuciones: latencia HTTP, tamaño de responses. NewHistogram / Observe()
+           Exporta _bucket, _count, _sum.                     Permite calcular p95/p99.
+
+           Calcula quantiles en el cliente sobre ventana      Cuando necesitas quantiles precisos sin necesidad de NewSummary / Observe()
+           deslizante.                                        agregarlos entre instancias.
+
+           Prometheus docs prometheus.io/docs/concepts/metric_types/
+PROMETHEUS
+
+Counter: la métrica que solo sube
+
+DEFINICIÓN                                                                                VALOR RAW VS RATE()
+
+"Una métrica acumulativa que representa un contador monotónicamente creciente cuyo valor     El valor raw de un counter crece sin fin. Para ver "cuántos por segundo", usamos rate():
+solo puede aumentar o restablecerse a cero al reiniciar."
+                                                                                                    # requests por segundo (ventana de 5 minutos)
+Prometheus docs, prometheus.io/docs/concepts/metric_types/
+                                                                                                  rate(http_requests_total[5m])
+WARNING
+                                                                                                    # total de errores por servicio
+"No uses counters para valores que disminuyen." Para eso existe el Gauge.
+                                                                                                  sum(rate(errors_total[5m])) by (service)
+Prometheus docs
+                                                                                             rate() calcula la tasa media por segundo sobre la ventana de tiempo. Maneja los resets del contador
+EJEMPLOS                                                                                     automáticamente.
+
+http_requests_total
+errors_total
+bytes_sent_total
+jobs_processed_total
+PROMETHEUS
+
+Gauge: el valor puntual que sube y baja
+
+DEFINICIÓN                                                                            API EN GO
+
+"Una métrica que representa un valor numérico único que puede subir y bajar de forma             // Crear un gauge
+arbitraria."
+                                                                                               activeConns = promauto.NewGauge(prometheus.GaugeOpts{
+Prometheus docs                                                                                     Name: "active_connections",
+                                                                                                    Help: "Number of active connections",
+EJEMPLOS                process_resident_memory_bytes
+                                                                                               }))
+go_goroutines           RAM en uso
+                                                                                                 // Métodos disponibles
+goroutines activas      active_connections
+                                                                                               activeConns.Set(float64(len(conns)))
+queue_length            conexiones abiertas                                                    activeConns.Inc()
+                                                                                               activeConns.Dec()
+mensajes en cola        cache_items_total                                                      activeConns.Add(delta)
+
+temperature_celsius     items en caché                                                   No necesita rate(). El valor raw es directamente legible.
+
+temperatura del sensor
+PROMETHEUS
+
+Histogram: promedios mienten,
+distribuciones dicen la verdad
+
+POR QUÉ EL PROMEDIO ENGAÑA                                                                       API EN GO MIDDLEWARE DE LATENCIA
+
+Promedio: 52ms. Parece bien. Pero el 1% de los requests tardó 8 segundos. Esos son los usuarios        // Definir el histogram
+que abandonan. El promedio los hace invisibles.
+                                                                                                      reqDuration = promauto.NewHistogramVec(
+El p99 te dice: "el 99% de tus usuarios tuvo una experiencia de Xms o mejor."                            prometheus.HistogramOpts{
+                                                                                                             Name: "http_request_duration_seconds",
+LO QUE EXPORTA UN HISTOGRAM                                                                                  Buckets: []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5},
+                                                                                                         }, []string{"method", "handler"})
+duration_bucket{le="0.1"}    420 # requests  100ms
+duration_bucket{le="0.5"}    980 # requests  500ms                                                     // Usar en un middleware
+duration_bucket{le="+Inf"}   1000 # total de requests
+duration_sum                 187.3 # suma de todas las duraciones                                     start := time.Now()
+duration_count               1000 # total de observaciones                                            next.ServeHTTP(w, r)
+                                                                                                      reqDuration.
+
+                                                                                                         WithLabelValues(r.Method, r.URL.Path).
+                                                                                                         Observe(time.Since(start).Seconds())
+
+                                                                                                       # PromQL para el p99
+
+                                                                                                      histogram_quantile(0.99,
+                                                                                                         rate(http_request_duration_seconds_bucket[5m]))
+PROMETHEUS
+
+Pull model: Prometheus va a buscar los
+datos, no al revés
+
+                                                                                PROMETHEUS SERVER
+
+                                                                        GET /metrics cada 15s
+
+                                                                           scrape interval configurable
+
+ orders-api    inventory-api                                            payments-api                     node_exporter                          Pushgateway    SERVICE DISC.
+
+:8080/metrics   :8081/metrics                                           :8082/metrics                     :9100/metrics                         :9091/metrics      Kubernetes
+                                                                                                                                                                 DNS · static
+
+Pull, no Push                                                           Target down = alerta inmediata                                                                     batch job
+                                                                                                                                                                        push al terminar
+Prometheus decide cuándo y con qué frecuencia scrape. Los targets solo  Si /metrics no responde al scrape, Prometheus lo detecta en el próximo
+exponen /metrics y esperan.                                             ciclo (15s). No hay silencio de datos.                                  Pushgateway para batch jobs
+
+                                                                                                                                                Los batch jobs cortos terminan antes del scrape. Pushgateway actúa como
+                                                                                                                                                buffer: el job pushea, Prometheus scrape el gateway.
+PROMETHEUS
+
+El modelo de datos: time series =
+nombre + labels + muestras
+
+DEFINICIÓN                                                                             WARNING: CARDINALIDAD
+
+"una secuencia de valores marcados con tiempo pertenecientes a la misma métrica y al   Cada combinación única de labels = una nueva time series en memoria y disco.
+mismo conjunto de dimensiones etiquetadas"
+                                                                                       service (5 valores)                                            5
+Prometheus docs, prometheus.io/docs/concepts/data_model/                               + method (4 valores)                            5 × 4 = 20
+                                                                                       + status (10 valores)                 5 × 4 × 10 = 200
+NOTACIÓN ESTÁNDAR                                                                      + user_id (1M valores)
+                                                                                                               200 × 1,000,000 = 200M 
+   metric_name{label="value", ...}
+                                                                                       Nunca usar como labels: user_id, request_id, email, IP de origen. Solo valores de baja cardinalidad.
+    # Ejemplo concreto
+
+   http_requests_total{method="POST",status="200",service="orders} 1234
+   http_requests_total{method="GET",status="500",service="orders} 7
+
+"Cualquier cambio en el valor de un label crea una nueva time series" Prometheus docs
+PROMETHEUS
+
+PromQL: las 3 expresiones que
+necesitan para operar
+
+DOS TIPOS DE VECTORES (PROMETHEUS DOCS)                                                                       LAS 3 QUERIES QUE MÁS USARÁN
+
+Instant vector                                                                                                    1. Tráfico: requests por segundo
+                                                                                                                  rate(http_requests_total{service="orders"}[5m])
+"un conjunto de time series que contiene una única muestra por cada time series, todas compartiendo el mismo
+timestamp"                                                                                                       rate() sobre un range vector [5m]. Tasa media de requests por segundo en los últimos 5 minutos.
+
+http_requests_total                                                                                               2. Errores por servicio
+                                                                                                                  sum(rate(errors_total[5m])) by (service)
+Range vector
+                                                                                                                 sum() agrega todas las instancias. by (service) mantiene la dimensión de servicio.
+"un conjunto de time series que contiene un rango de puntos de datos a lo largo del tiempo para cada time
+series"                                                                                                           3. p99 de latencia
+                                                                                                                  histogram_quantile(0.99,
+http_requests_total[5m]
+                                                                                                                      rate(http_request_duration_seconds_bucket[5m]))
+
+                                                                                                                 histogram_quantile() calcula el percentil 99 a partir de los buckets. Necesita el sufijo _bucket.
+INSTRUMENTAR EN GO
+
+Exponer /metrics: lo que Prometheus scrape cada 15 segundos
+
+HANDLER EN GO                                OUTPUT RAW DE GET /METRICS
+
+     // main.go                                  # HELP http_requests_total Total HTTP requests
+                                                 # TYPE http_requests_total counter
+    import "github.com/prometheus/               http_requests_total{method="POST",status="200"} 1234
+         client_golang/prometheus/promhttp"      http_requests_total{method="GET",status="500"} 7
+
+    http.Handle(                                 # HELP http_request_duration_seconds Latency
+       "/metrics",                               # TYPE http_request_duration_seconds histogram
+       promhttp.Handler(),                       http_request_duration_seconds_bucket{le="0.05"} 1020
+                                                 http_request_duration_seconds_bucket{le="0.1"} 1190
+    )                                            http_request_duration_seconds_bucket{le="+Inf"} 1200
+                                                 http_request_duration_seconds_sum 58.72
+     # prometheus.yml                            http_request_duration_seconds_count 1200
+
+    scrape_configs:                              # HELP go_goroutines Number of goroutines
+    - job_name: orders-api                       # TYPE go_goroutines gauge
+                                                 go_goroutines 14
+      scrape_interval: 15s
+      static_configs:
+
+        - targets: [localhost:8080]
+CONEXIÓN ENTREGA 3
+
+Qué instrumentar en su proyecto
+
+Por cada servicio HTTP / gRPC        Por cada worker / queue                 Por cada base de datos
+
+ Counter http_requests_total          Gauge queue_length                      Gauge db_connections_active
+  {method, status, handler}            {queue_name}                            {db_name}
+
+ Counter errors_total                 Counter messages_processed_total        Histogram db_query_duration_seconds
+  {service, type}                      {status}                                {operation, table}
+
+ Histogram request_duration_seconds   Histogram processing_duration_seconds   Counter db_errors_total
+  {method, handler}                    {job_type}                              {operation, error_type}
+
+                                     Prometheus docs prometheus.io/docs/guides/go-application/ · client_golang pkg.go.dev/github.com/prometheus/client_golang/prometheus
+
