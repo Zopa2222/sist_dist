@@ -12,7 +12,22 @@
   "timezone": "browser",
   "title": "Gimnasia Distribuida — 4 Golden Signals",
   "uid": "gimnasia-distribuida",
-  "version": 1,
+  "version": 2,
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "type": "query",
+        "label": "Servicio",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(grpc_requests_total, job)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
@@ -351,6 +366,99 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "SLO & Error Budget ($service)",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 51 }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "SLI — % éxito gRPC (5m) · $service",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 52 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(grpc_requests_total{job=~\"$service\", status=\"ok\"}[5m])) / sum(rate(grpc_requests_total{job=~\"$service\"}[5m]))",
+          "legendFormat": "SLI",
+          "refId": "A"
+        }
+      ],
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.95 },
+              { "color": "green", "value": 0.99 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Burn rate (SLO 99%) · $service",
+      "gridPos": { "h": 7, "w": 16, "x": 8, "y": 52 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "(sum(rate(grpc_requests_total{job=~\"$service\", status=\"error\"}[1h])) by (job) / sum(rate(grpc_requests_total{job=~\"$service\"}[1h])) by (job)) / (1 - 0.99)",
+          "legendFormat": "burn 1h {{job}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "tooltip": { "mode": "multi", "sort": "desc" },
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": { "mode": "palette-classic" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 6 },
+              { "color": "red", "value": 14.4 }
+            ]
+          },
+          "custom": { "thresholdsStyle": { "mode": "line" } }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "Logs centralizados (Loki)",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 59 }
+    },
+    {
+      "id": 24,
+      "type": "logs",
+      "title": "Logs — $service",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 60 },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{service=~\"gateway|user-service|roster-service|scoring-service|results-service\"}",
+          "refId": "A"
+        }
+      ],
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" }
     }
   ]
 }

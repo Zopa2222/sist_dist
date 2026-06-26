@@ -14,6 +14,7 @@ import (
 	"scoring-service/internal/metrics"
 	"scoring-service/internal/repository"
 	"scoring-service/internal/service"
+	"scoring-service/internal/tracing"
 
 	pb "scoring-service/pb"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 )
@@ -31,6 +33,10 @@ func main() {
 
 	// Load configuration
 	cfg := config.Load()
+
+	// Observabilidad: distributed tracing hacia Jaeger.
+	shutdownTracing := tracing.Init(context.Background(), "scoring-service")
+	defer shutdownTracing()
 
 	// Connect to MongoDB
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.MongoConnectTimeout)*time.Second)
@@ -64,6 +70,7 @@ func main() {
 	}
 
 	srv := grpc.NewServer(
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.UnaryInterceptor(func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
 			start := time.Now()
 			resp, err := handler(ctx, req)

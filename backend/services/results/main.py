@@ -21,6 +21,12 @@ logging.basicConfig(
 )
 log = logging.getLogger("results-service")
 
+# Observabilidad: tracing distribuido + logging estructurado con trace_id.
+from tracing import init_tracing, setup_logging
+
+setup_logging()
+init_tracing(instrument_grpc_server=True)
+
 
 def serve():
     """Start the gRPC server and block until termination."""

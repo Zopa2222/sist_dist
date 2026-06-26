@@ -23,7 +23,14 @@ logging.basicConfig(
 )
 log = logging.getLogger("gateway")
 
+# Observabilidad: tracing distribuido + logging estructurado con trace_id.
+from tracing import init_tracing, instrument_fastapi, setup_logging
+
+setup_logging()
+init_tracing(instrument_grpc_server=True)
+
 app = FastAPI(title="Gateway Service - Ritmica Chile", version="2.0.0")
+instrument_fastapi(app)
 
 from metrics import MetricsMiddleware
 app.add_middleware(MetricsMiddleware)

@@ -1,0 +1,60 @@
+// ============================================================
+// Grafana Alloy (sucesor de Promtail) — recolecta los logs de
+// stdout de TODOS los contenedores Docker y los empuja a Loki.
+// Modelo de labels igual al de Prometheus: el nombre del
+// contenedor se mapea al label `service`.
+// ============================================================
+
+// 1. Descubre los contenedores corriendo en el host Docker.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// 2. Relabel: deriva el label `service` desde el nombre del contenedor.
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+// 3. Lee los logs de cada contenedor descubierto.
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.parse.receiver]
+}
+
+// 4. Procesa: intenta parsear JSON estructurado para extraer
+//    level y trace_id como labels consultables en LogQL.
+loki.process "parse" {
+  // Extrae campos si la línea es JSON (structured logging).
+  stage.json {
+    expressions = {
+      level    = "level",
+      trace_id = "trace_id",
+    }
+  }
+  stage.labels {
+    values = {
+      level = "",
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+// 5. Envía a Loki.
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -2,7 +2,17 @@
 
 ## Qué se implementó
 
-Instrumentación completa de los **4 Golden Signals** (Latencia, Tráfico, Errores, Saturación) en los 5 microservicios, con infraestructura Prometheus + Grafana provisionada automáticamente.
+Stack de observabilidad completo (los **3 pilares** + capa de actuación), cubriendo las dos
+clases de la Unidad 5:
+
+- **Métricas (Semana 10):** 4 Golden Signals en los 5 microservicios → Prometheus → Grafana.
+- **Actuar (Semana 11):**
+  - **Grafana** con variable `$service` (un dashboard para todos los servicios) + paneles SLO/burn-rate + panel de logs.
+  - **SLOs y alertas:** reglas de Prometheus (burn rate multi-ventana, error rate, p99, target down) enrutadas por **Alertmanager**.
+  - **Distributed tracing:** OpenTelemetry en los 5 servicios con propagación W3C `traceparent` → **Jaeger**.
+  - **Logs centralizados:** logging JSON con `trace_id` recolectado por **Grafana Alloy** → **Loki**.
+
+Ver `informe-observabilidad.md` para el informe de bloque según rúbrica.
 
 ---
 
@@ -125,16 +135,37 @@ go_goroutines
 
 ```bash
 cd backend
-docker-compose up --build -d
+docker compose up --build -d
 ```
 
-| Servicio | URL |
-|---|---|
-| **Grafana** | http://localhost:3000 — admin / admin |
-| **Prometheus** | http://localhost:9090 |
-| **Gateway /metrics** | http://localhost:8000/metrics |
+| Servicio | URL | Pilar / Rol |
+|---|---|---|
+| **Grafana** | http://localhost:3001 — admin / admin | Visualización (métricas + logs + traces) |
+| **Prometheus** | http://localhost:9090 | Métricas + reglas de alerta |
+| **Alertmanager** | http://localhost:9093 | Routing de alertas |
+| **Jaeger** | http://localhost:16686 | Distributed tracing (waterfall) |
+| **Loki** | http://localhost:3100 | Logs centralizados (LogQL) |
+| **node-exporter** | http://localhost:9100 | Métricas USE del host |
+| **Gateway /metrics** | http://localhost:8000/metrics | Endpoint instrumentado |
 
-El dashboard **"Gimnasia Distribuida — 4 Golden Signals"** se provisiona automáticamente en Grafana.
+> **Nota de puerto:** Grafana se publica en **3001** (el 3000 suele estar tomado por otros stacks locales).
+
+El dashboard **"Gimnasia Distribuida — 4 Golden Signals"** y los tres data sources se provisionan
+automáticamente. El dashboard incluye la variable `$service`, fila de **SLO & Error Budget**
+(burn rate) y panel de **logs de Loki**.
+
+### Verificación rápida
+
+```bash
+# Targets up
+curl -s http://localhost:9090/api/v1/targets | grep -o '"health":"up"' | wc -l   # → 6
+# Reglas de alerta cargadas
+curl -s http://localhost:9090/api/v1/rules
+# Servicios con traces
+curl -s http://localhost:16686/api/services
+# Logs por servicio en Loki
+curl -s "http://localhost:3100/loki/api/v1/label/service/values"
+```
 
 ---
 
@@ -143,20 +174,32 @@ El dashboard **"Gimnasia Distribuida — 4 Golden Signals"** se provisiona autom
 ```
 backend/
 ├── monitoring/
-│   ├── prometheus.yml                          # Scrape config (5 servicios + node-exporter)
+│   ├── prometheus.yml                          # Scrape + rule_files + alerting (Alertmanager)
+│   ├── alerts.rules.yml                        # SLO burn rate + golden signals + TargetDown
+│   ├── alertmanager.yml                        # Routing / grouping / inhibition
+│   ├── loki/loki-config.yml                    # Loki single-binary (filesystem)
+│   ├── alloy/config.alloy                      # Alloy: logs de contenedores → Loki
 │   └── grafana/
 │       ├── provisioning/
-│       │   ├── datasources/ds.yml              # Prometheus como datasource
+│       │   ├── datasources/ds.yml              # Prometheus + Loki + Jaeger
 │       │   └── dashboards/dashboards.yml       # Apunta a carpeta de dashboards
 │       └── dashboards/
-│           └── gimnasia.json                   # Dashboard 4 Golden Signals (17 paneles)
+│           └── gimnasia.json                   # Dashboard + var $service + SLO + logs
 ├── services/
 │   ├── gateway/metrics.py                      # MetricsMiddleware + TrackedStub
-│   ├── user/metrics.py                         # MetricsInterceptor gRPC
-│   ├── results/metrics.py                      # MetricsInterceptor gRPC
-│   ├── roster/internal/metrics/metrics.go      # Counters + Histogram Go
-│   └── scoring/internal/metrics/metrics.go     # Counters + Histogram Go
+│   ├── gateway/tracing.py                      # OTel + logging JSON con trace_id
+│   ├── user/metrics.py + user/tracing.py
+│   ├── results/metrics.py + results/tracing.py
+│   ├── roster/internal/metrics/metrics.go
+│   ├── roster/internal/tracing/tracing.go      # OTel TracerProvider (Go)
+│   ├── scoring/internal/metrics/metrics.go
+│   └── scoring/internal/tracing/tracing.go     # OTel TracerProvider (Go)
 ```
+
+## Componentes nuevos en docker-compose
+
+`alertmanager` (:9093), `jaeger` (:16686, OTLP :4318), `loki` (:3100), `alloy` (:12345).
+Cada servicio de aplicación recibe `OTEL_SERVICE_NAME` y `OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318`.
 
 ## Archivos modificados
 

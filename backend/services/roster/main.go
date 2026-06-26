@@ -17,11 +17,13 @@ import (
 	"roster-service/internal/metrics"
 	"roster-service/internal/repository"
 	"roster-service/internal/service"
+	"roster-service/internal/tracing"
 
 	"github.com/joho/godotenv"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
@@ -42,6 +44,10 @@ func main() {
 	dbHost := getEnv("DB_HOST", "localhost")
 	dbPort := getEnv("DB_PORT", "27017")
 	dbName := getEnv("DB_NAME", "roster_db")
+
+	// Observabilidad: distributed tracing hacia Jaeger.
+	shutdownTracing := tracing.Init(context.Background(), ServiceName)
+	defer shutdownTracing()
 
 	mongoURI := fmt.Sprintf("mongodb://%s:%s", dbHost, dbPort)
 
@@ -84,6 +90,7 @@ func main() {
 
 	grpcServer := grpc.NewServer(
 		grpc.ConnectionTimeout(5*time.Second),
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(
 			func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
 				ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

@@ -80,6 +80,8 @@ services:
       RESULTS_SERVICE_HOST: results-service
       RESULTS_SERVICE_PORT: ${RESULTS_PORT:-50054}
       GRPC_PORT: ${GATEWAY_GRPC_PORT:-50050}
+      OTEL_SERVICE_NAME: gateway
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
       - "${GATEWAY_GRPC_PORT:-50050}:50050"
@@ -116,6 +118,8 @@ services:
       ADMIN_BREVET: ${ADMIN_BREVET:-}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      OTEL_SERVICE_NAME: user-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "${USER_PORT:-8001}:8001"
       - "${USER_GRPC_PORT:-50055}:50055"
@@ -141,6 +145,8 @@ services:
       DB_HOST: roster-db
       DB_PORT: ${MONGO_PORT:-27017}
       DB_NAME: ${MONGO_INITDB_ROSTER:-roster_db}
+      OTEL_SERVICE_NAME: roster-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "${ROSTER_PORT:-8002}:8002"
       - "9102:9102"
@@ -163,6 +169,8 @@ services:
       MONGO_CONNECT_TIMEOUT: ${MONGO_CONNECT_TIMEOUT}
       MONGO_MAX_RETRIES: ${MONGO_MAX_RETRIES}
       MONGO_RETRY_BACKOFF_BASE: ${MONGO_RETRY_BACKOFF_BASE}
+      OTEL_SERVICE_NAME: scoring-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "${SCORING_PORT}:${SCORING_PORT}"
       - "9103:9103"
@@ -189,6 +197,8 @@ services:
       SCORING_SERVICE_PORT: ${SCORING_GRPC_PORT:-8003}
       ROSTER_SERVICE_HOST: roster-service
       ROSTER_SERVICE_PORT: ${ROSTER_GRPC_PORT:-8002}
+      OTEL_SERVICE_NAME: results-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "${RESULTS_PORT:-50054}:50054"
       - "9104:9104"
@@ -208,6 +218,7 @@ services:
     container_name: prometheus
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.rules.yml:/etc/prometheus/alerts.rules.yml:ro
       - prometheus-data:/prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -223,6 +234,19 @@ services:
       - roster-service
       - scoring-service
       - results-service
+      - alertmanager
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+    ports:
+      - "9093:9093"
+    networks:
+      - internal-network
 
   grafana:
     image: grafana/grafana:latest
@@ -235,7 +259,7 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "3001:3000"
     networks:
       - internal-network
     depends_on:
@@ -248,6 +272,50 @@ services:
       - "9100:9100"
     networks:
       - internal-network
+
+  # Distributed tracing — Jaeger all-in-one (recibe OTLP en 4317/4318)
+  jaeger:
+    image: jaegertracing/all-in-one:1.57
+    container_name: jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"   # UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    networks:
+      - internal-network
+
+  # Logs centralizados — Loki ("como Prometheus, pero para logs")
+  loki:
+    image: grafana/loki:3.0.0
+    container_name: loki
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+    networks:
+      - internal-network
+
+  # Agente de logs — Grafana Alloy (sucesor de Promtail)
+  alloy:
+    image: grafana/alloy:latest
+    container_name: alloy
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "12345:12345"
+    networks:
+      - internal-network
+    depends_on:
+      - loki
 
   # ============================================
   # Redes
@@ -265,3 +333,4 @@ volumes:
   scoring-db-data:
   prometheus-data:
   grafana-data:
+  loki-data:

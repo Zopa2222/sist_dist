@@ -14,7 +14,14 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 
+# Observabilidad: tracing distribuido + logging estructurado con trace_id.
+from tracing import init_tracing, instrument_fastapi, setup_logging
+
+setup_logging()
+init_tracing(instrument_grpc_server=True)
+
 app = FastAPI(title="User Service", version="1.0.0")
+instrument_fastapi(app)
 
 app.add_middleware(
     CORSMiddleware,

@@ -1,5 +1,6 @@
 # Informe de Bloque: Observabilidad
 **Sistemas Distribuidos y Escalables — UFRO 2026**
+**Entrega 2 · Ponderación 40%**
 
 ---
 
@@ -7,255 +8,245 @@
 
 ### ¿Qué hace?
 
-El bloque de observabilidad instrumenta los cinco microservicios del sistema de gimnasia distribuida con métricas siguiendo el modelo de los **4 Golden Signals** (Google SRE Book): Latencia, Tráfico, Errores y Saturación. Las métricas se exponen en formato Prometheus desde cada servicio, son recolectadas por un servidor Prometheus central cada 15 segundos, y se visualizan en un dashboard Grafana provisionado automáticamente.
+El bloque de **Observabilidad** dota al sistema de gimnasia distribuida de los **tres pilares**
+(métricas, traces y logs) y de la capa de **actuación** (dashboards, SLOs y alertas) descritos en
+las dos clases de la Unidad 5. Responde a tres preguntas operacionales distintas:
+
+| Pregunta | Pilar | Herramienta |
+|---|---|---|
+| ¿Qué tan bien funciona ahora? (salud, degradación) | **Métricas** | Prometheus + Grafana |
+| ¿Por qué tardó este request? (cuello de botella) | **Traces** | OpenTelemetry + Jaeger |
+| ¿Qué dijo exactamente este servicio? (debugging) | **Logs** | Loki + Grafana Alloy |
+
+Sobre las métricas se construye la capa de actuación: un **dashboard** con variables que sirve a
+todos los servicios, **SLOs** con cálculo de **error budget** y **burn rate**, y **alertas** enrutadas
+por **Alertmanager**.
 
 ### ¿Cómo encaja en el sistema?
 
-El sistema está compuesto por cinco servicios: un **Gateway** HTTP/REST que recibe peticiones externas y las despacha vía gRPC a cuatro servicios internos (**User**, **Roster**, **Scoring**, **Results**). La observabilidad opera como una capa transversal no invasiva: no modifica la lógica de negocio de ningún servicio, sino que intercepta cada request en los límites del proceso.
+El sistema tiene cinco servicios: un **Gateway** HTTP/REST que recibe peticiones externas y las
+despacha vía gRPC a cuatro servicios internos (**User**, **Roster**, **Scoring**, **Results**). La
+observabilidad es una **capa transversal no invasiva**: no modifica la lógica de negocio, instrumenta
+en los límites de cada proceso (middleware HTTP, interceptores gRPC, stats handlers) y propaga el
+contexto de trace automáticamente entre servicios.
 
 ```
-Cliente REST
-     │ HTTP :8000
-     ▼
-  GATEWAY  ──────── /metrics :8000  ◄── Prometheus
-  (Python)
-     │ gRPC
-  ┌──┼──┬──────────┐
-  ▼  ▼  ▼          ▼
-USER  ROSTER  SCORING  RESULTS
-:8001  :9102   :9103    :9104    ◄── Prometheus (scrape cada 15s)
-                                          │
-                                          ▼
-                                       GRAFANA :3000
-                                  (dashboard automático)
+                         Cliente REST
+                              │ HTTP :8000
+                              ▼
+                ┌─────────────────────────┐
+                │        GATEWAY          │  /metrics :8000  ── scrape ──►  PROMETHEUS :9090
+                │  (Python · FastAPI)     │  spans OTLP ──────────────────►  JAEGER :16686
+                │  middleware HTTP        │  logs JSON (stdout)               │   │
+                │  + OTel gRPC client     │                                   │   │ evalúa reglas
+                └──────────┬──────────────┘                                   │   ▼
+            gRPC (traceparent propagado)                                      │ ALERTMANAGER :9093
+       ┌───────────┬───────┼───────────┬───────────┐                         │
+       ▼           ▼       ▼           ▼           ▼                         ▼
+    USER        ROSTER  SCORING     RESULTS    node-exporter            GRAFANA :3000
+   (Python)      (Go)    (Go)       (Python)      (host)          dashboards: métricas|logs|traces
+   :8001        :9102   :9103       :9104         :9100                  │        │        │
+       │           │       │           │                                 ▼        ▼        ▼
+       └───────────┴───────┴───────────┴──── logs stdout ──► ALLOY ──► LOKI :3100  Jaeger  Prometheus
 ```
 
 ### Servicios involucrados y su instrumentación
 
-| Servicio | Lenguaje | Mecanismo | Señales cubiertas |
-|---|---|---|---|
-| Gateway | Python | `BaseHTTPMiddleware` (HTTP entrante) + `TrackedStub` (gRPC saliente) | Latencia, Tráfico, Errores |
-| User | Python | `grpc.ServerInterceptor` | Latencia, Tráfico, Errores |
-| Results | Python | `grpc.ServerInterceptor` | Latencia, Tráfico, Errores |
-| Roster | Go | `grpc.UnaryInterceptor` + `promauto` | Latencia, Tráfico, Errores, Saturación (goroutines, runtime) |
-| Scoring | Go | `grpc.UnaryInterceptor` + `promauto` | Latencia, Tráfico, Errores, Saturación (goroutines, runtime) |
-| node-exporter | — | exportador estándar | Saturación a nivel VM (CPU, memoria del host) |
+| Servicio | Lenguaje | Métricas | Tracing | Logs |
+|---|---|---|---|---|
+| Gateway | Python | `BaseHTTPMiddleware` + `TrackedStub` | `FastAPIInstrumentor` + `GrpcInstrumentorClient/Server` | JSON con `trace_id` |
+| User | Python | `grpc.ServerInterceptor` | `GrpcInstrumentorServer/Client` | JSON con `trace_id` |
+| Results | Python | `grpc.ServerInterceptor` | `GrpcInstrumentorServer/Client` | JSON con `trace_id` |
+| Roster | Go | `grpc.UnaryInterceptor` + `promauto` | `otelgrpc.NewServerHandler()` | stdout |
+| Scoring | Go | `grpc.UnaryInterceptor` + `promauto` | `otelgrpc.NewServerHandler()` | stdout |
+| node-exporter | — | exportador estándar (USE method) | — | — |
 
-### Flujo completo de una métrica (ejemplo: request al endpoint `/athletes`)
+### Flujo completo de un request instrumentado (ej. `POST /athletes`)
 
 1. El cliente hace `POST /athletes` al Gateway.
-2. El `MetricsMiddleware` del Gateway registra el instante de inicio (`time.perf_counter()`).
-3. El Gateway llama vía gRPC al servicio Roster. El `TrackedStub` intercepta la llamada saliente y registra duración y estado.
-4. Roster recibe la llamada gRPC. Su `UnaryInterceptor` registra latencia y resultado antes de retornar.
-5. El Gateway retorna la respuesta HTTP. El middleware registra `http_requests_total{method="POST", path="/athletes", status_code="200"}` y la duración.
-6. Prometheus scrapea `/metrics` de Gateway y Roster cada 15 segundos y almacena las series temporales.
-7. Grafana ejecuta las queries PromQL contra Prometheus y renderiza los paneles del dashboard.
+2. `FastAPIInstrumentor` abre el **span raíz** del trace; el `MetricsMiddleware` registra el instante de inicio.
+3. El Gateway llama vía gRPC a Roster. `GrpcInstrumentorClient` inyecta el header W3C `traceparent`
+   en la metadata gRPC; `TrackedStub` mide la latencia/estado de la llamada saliente.
+4. Roster recibe la llamada. `otelgrpc.NewServerHandler()` **lee el `traceparent`** y crea un **span hijo**
+   del mismo trace; su `UnaryInterceptor` de métricas registra latencia y resultado.
+5. El Gateway responde. El middleware emite `http_requests_total{method,path,status_code}` y la duración.
+6. Cada servicio escribe sus logs en JSON con el `trace_id` del span activo.
+7. **Prometheus** scrapea `/metrics` cada 15 s. **Jaeger** recibe los spans vía OTLP. **Alloy** recoge los
+   logs de stdout de cada contenedor y los empuja a **Loki**.
+8. **Grafana** consulta los tres data sources: PromQL para métricas, TraceQL/Jaeger para el waterfall,
+   LogQL para los logs filtrables por `trace_id`.
 
 ---
 
 ## 2. Decisiones técnicas
 
-### Decisión 1: Middleware transversal vs. decoradores por endpoint (Gateway HTTP)
+### Decisión 1 (métricas): middleware transversal vs. decoradores por endpoint
 
-**Alternativa descartada: Instrumentación por endpoint con decoradores**
-
-La primera aproximación considerada fue decorar cada función de ruta de FastAPI de forma individual:
+**Alternativa descartada — decorar cada ruta de FastAPI individualmente:**
 
 ```python
-# Alternativa descartada
 @app.post("/athletes")
-async def create_athlete(body: AthleteIn):
+async def create_athlete(body):
     with http_request_duration_seconds.labels("POST", "/athletes").time():
-        result = await _handle(body)
+        ...
     http_requests_total.labels("POST", "/athletes", "200").inc()
-    return result
 ```
 
-**Decisión tomada: `BaseHTTPMiddleware` de Starlette**
+**Decisión tomada — `BaseHTTPMiddleware`:** un único punto captura *toda* la actividad HTTP, incluyendo
+rutas no reconocidas (404) y errores 500.
 
-```python
-class MetricsMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        if self._should_skip_path(request.url.path):
-            return await call_next(request)
-        start = time.perf_counter()
-        status = "500"
-        try:
-            response = await call_next(request)
-            status = str(response.status_code)
-            return response
-        finally:
-            http_requests_total.labels(...).inc()
-            http_request_duration_seconds.labels(...).observe(...)
-```
+**Razonamiento:** el Gateway tiene ocho rutas que comparten lógica de despacho gRPC. Instrumentarlas una a
+una acopla negocio y observabilidad y se rompe al agregar una ruta nueva (se olvida instrumentar). El
+middleware da visibilidad completa del tráfico real y solo requirió un caso especial: excluir `/metrics`
+para que los scrapes de Prometheus no inflen el tráfico (`_should_skip_path`).
 
-**Razonamiento:** El Gateway tiene ocho rutas y varias de ellas comparten lógica de despacho gRPC. Instrumentarlas individualmente requeriría modificar ocho funciones existentes, introduciendo acoplamiento entre la lógica de negocio y la observabilidad. Además, si se agrega una nueva ruta se puede olvidar agregar la instrumentación. El middleware captura *toda* la actividad HTTP en un único lugar, incluyendo rutas que FastAPI no reconoce (que retornan 404), lo que da visibilidad completa del tráfico real recibido.
+### Decisión 2 (cardinalidad): labels estructurales vs. labels de negocio
 
-El único caso que requirió manejo especial fue excluir `/metrics` del conteo, para que los scrapes de Prometheus no inflen artificialmente las métricas de tráfico del gateway (`_should_skip_path`).
+**Alternativa descartada — labels por entidad** (`gymnast_rut`, `championship_id`, `judge_rut`). Con 500
+gimnastas × 100 campeonatos × 15 métodos = **750.000 series temporales** activas → Prometheus inutilizable.
 
----
+**Decisión tomada — labels de baja cardinalidad estructural:**
 
-### Decisión 2: Diseño de cardinalidad de labels
-
-**Alternativa descartada: Labels de alta cardinalidad por entidad de negocio**
-
-En un sistema de gimnasia competitiva es tentador incluir labels como `gymnast_rut`, `championship_id` o `judge_rut` para saber exactamente qué entidad generó cada request. En un sistema con 500 gimnastas y 100 campeonatos, esto generaría hasta `500 × 100 × 15 métodos = 750.000` series temporales activas solo en los contadores gRPC.
-
-**Decisión tomada: Labels de baja cardinalidad estructural**
-
-| Label usado | Cardinalidad máxima | Qué responde |
+| Label | Cardinalidad | Qué responde |
 |---|---|---|
-| `method` | ~15 valores (nombres gRPC) | ¿Qué operación falla o es lenta? |
-| `status` | 2 valores (`ok`/`error`) | ¿Hay errores? |
-| `path` | ~8 valores (rutas HTTP) | ¿Qué endpoint tiene más tráfico? |
-| `service` | 4 valores (nombres de servicios) | ¿Desde qué servicio falla el gateway? |
+| `method` | ~15 | ¿Qué operación falla o es lenta? |
+| `status` | 2 (`ok`/`error`) | ¿Hay errores? |
+| `path` | ~8 | ¿Qué endpoint tiene más tráfico? |
+| `service` | 4 | ¿Desde qué servicio falla el gateway? |
 
-Cardinalidad máxima resultante: `15 × 2 = 30` series por servicio gRPC, `8 × 15 × ~10 = 1.200` para el gateway HTTP. Prometheus maneja cómodamente estas series en memoria.
+Cardinalidad máxima: `15 × 2 = 30` series por servicio gRPC. **Razonamiento:** cada combinación de labels es
+una serie en memoria y disco (warning explícito del documento Semana 10). El análisis por entidad se hace en
+la base de datos del sistema, no en el dashboard operacional.
 
-**Razonamiento:** Prometheus almacena cada combinación única de labels como una serie temporal separada en memoria y en disco. Alta cardinalidad con datos de negocio (RUTs, IDs de campeonato) degrada Prometheus hasta hacerlo inutilizable y no aporta valor en un dashboard operacional. Para análisis por entidad existe la base de datos del sistema.
+### Decisión 3 (tracing): auto-instrumentación OpenTelemetry vs. spans manuales
+
+**Alternativa descartada — crear spans a mano** con `tracer.Start(ctx, ...)` y `span.End()` en cada handler,
+propagando manualmente el `traceparent` en cada llamada gRPC. Esto ensucia la lógica con código de
+instrumentación y es fácil olvidar el `defer span.End()` (sin él, el span no aparece en Jaeger).
+
+**Decisión tomada — auto-instrumentación estándar OTel:** `otelgrpc.NewServerHandler()` (Go) y
+`GrpcInstrumentorServer/Client` + `FastAPIInstrumentor` (Python). El **exporter se configura por variable de
+entorno** (`OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318`), no en el código.
+
+**Razonamiento:** OpenTelemetry es **el estándar, no la herramienta** (documento Semana 11). La
+auto-instrumentación propaga el contexto W3C `traceparent` entre los cinco servicios sin tocar la lógica, y
+si mañana se cambia Jaeger por Tempo/Datadog solo cambia el exporter, no la instrumentación. El trade-off es
+menos control fino sobre los nombres de span, aceptable porque el waterfall a nivel gRPC ya identifica el
+cuello de botella.
+
+### Decisión 4 (alertas): alertar en síntomas (burn rate) vs. alertar en causas (CPU/memoria)
+
+**Alternativa descartada — alertas por causa** (`CPU > 80%`, `memoria > 70%`). El usuario no percibe CPU al
+80%; el servicio puede responder perfectamente → falsos positivos a las 3am (escenario del documento).
+
+**Decisión tomada — alertar en síntomas con multi-ventana de burn rate.** SLO objetivo: **99% de requests gRPC
+exitosos** (error budget 1%). La alerta crítica se dispara con **burn rate > 14.4** (budget mensual agotado en
+~2 días) confirmado en dos ventanas (1h **y** 5m) para evitar disparos por picos transitorios:
+
+```promql
+( sum(rate(grpc_requests_total{status="error"}[1h])) by (job)
+  / sum(rate(grpc_requests_total[1h])) by (job) ) / (1 - 0.99) > 14.4
+and
+( ...[5m]... ) / (1 - 0.99) > 14.4
+```
+
+**Razonamiento:** "toda alerta debe requerir acción" (Google SRE). El burn rate es la señal correcta para
+despertar a alguien porque mide la **velocidad de consumo del error budget** desde la perspectiva del usuario.
+La doble ventana (larga para significancia, corta para confirmar que sigue ocurriendo) es el patrón del SRE
+Workbook. Se complementa con alertas de síntoma directas (`HighErrorRate > 5%`, `HighLatencyP99 > 2s`,
+`TargetDown`).
 
 ---
 
 ## 3. Comportamiento ante fallos
 
-### 3.1 Prometheus no puede scrapeear un servicio
+### 3.1 Prometheus no puede scrapear un servicio (target down)
+El servicio sigue operando: exponer `/metrics` es independiente del path de negocio. Prometheus marca el
+target `down` en `/targets`, aparece un hueco en Grafana y la regla `TargetDown` (`up == 0` por 1m) dispara una
+alerta crítica. **Recuperación:** al volver el servicio, Prometheus retoma el scrape en el siguiente ciclo
+(15 s) sin intervención manual.
 
-**Escenario:** El servicio se cae o el puerto `/metrics` no responde.
+### 3.2 Un consumer/handler gRPC lanza una excepción
+El interceptor de métricas usa `try/except/finally` (Python) y captura el `err` antes de retornar (Go). El
+`finally`/chequeo garantiza registrar `status="error"` aunque haya excepción, y **siempre se re-lanza**: el
+comportamiento ante el cliente no cambia, solo queda visible en la tasa de error. El span de OTel también
+registra el error (`RecordError`) y aparece marcado en rojo en el waterfall de Jaeger.
 
-**Comportamiento:** Prometheus marca el target como `down` en su UI (`/targets`). El servicio afectado continúa funcionando con normalidad: la exposición del endpoint `/metrics` es completamente independiente del path de negocio. Las últimas métricas quedan en memoria del proceso y se perderán si el proceso no se recupera antes del próximo scrape. Prometheus no tiene datos para ese intervalo, lo que aparecerá como un hueco en los gráficos de Grafana.
+### 3.3 Un request excede el límite (latencia alta)
+Las métricas dicen **QUÉ** está mal (`HighLatencyP99 > 2s` dispara); el **trace** dice **DÓNDE**: el waterfall
+de Jaeger muestra qué span consumió el tiempo (p. ej. una query lenta a Mongo). Del `trace_id` del span se
+salta en Grafana a los logs de Loki de ese request exacto. Este es el flujo métrica → trace → log completo.
 
-**Recuperación:** Cuando el servicio vuelve a estar disponible, Prometheus retoma el scrape automáticamente en el siguiente ciclo (15 segundos). No requiere intervención manual.
+### 3.4 Jaeger o el endpoint OTLP no responde
+El tracing es **best-effort y degradado con gracia**: el `BatchSpanProcessor` (Python) y el `WithBatcher`
+(Go) bufferizan y descartan spans si el backend no responde; el path de negocio nunca se bloquea por el
+exporter. Si `OTEL_EXPORTER_OTLP_ENDPOINT` no está definido, `init_tracing()`/`tracing.Init()` quedan en
+**no-op** y el servicio arranca igual.
 
----
+### 3.5 Loki o Alloy se caen
+Los servicios siguen escribiendo a stdout (Docker retiene los logs del contenedor). Alloy reanuda la lectura
+desde su posición al volver; solo se pierden logs de contenedores que hayan sido recreados durante la caída.
+Ningún servicio depende de Loki para funcionar.
 
-### 3.2 El interceptor de métricas encuentra una excepción
+### 3.6 Grafana se cae
+Impacto cero: Grafana solo **lee** de Prometheus/Loki/Jaeger, no participa del path de instrumentación. Al
+volver, muestra el histórico completo del período caído (los datos los almacenan los backends, no Grafana).
 
-**Escenario:** El handler gRPC lanza una excepción no manejada dentro del `MetricsInterceptor`.
+### 3.7 Prometheus se cae
+Modelo **pull**: si nadie scrapea, esos datos no se guardan. Los servicios siguen acumulando métricas en
+memoria; al volver Prometheus retoma el scrape sin histórico del período caído.
 
-**Comportamiento:** El wrapper usa `try/except/finally` en todos los servicios Python y `defer` en los servicios Go. El bloque `finally` garantiza que la métrica se registra incluso si hay excepción:
-
-```python
-# metrics.py (User, Results)
-try:
-    response = behavior(request, context)
-    status = MetricsInterceptor._status_from_context(context)
-    return response
-except Exception:
-    status = "error"    # la excepción queda registrada como error
-    raise               # se re-lanza sin modificar
-finally:
-    grpc_requests_total.labels(method=method_name, status=status).inc()
-    grpc_request_duration_seconds.labels(method=method_name).observe(
-        time.perf_counter() - start
-    )
-```
-
-La excepción nunca queda "tragada" por el interceptor: siempre se re-lanza, por lo que el comportamiento del servicio ante el cliente no cambia. La métrica simplemente registra `status="error"`.
-
----
-
-### 3.3 El `MetricsMiddleware` del Gateway encuentra una excepción HTTP
-
-**Escenario:** Una ruta del Gateway lanza una excepción no manejada (ej. error de validación, timeout gRPC).
-
-**Comportamiento:** El middleware inicializa `status = "500"` antes de llamar al handler. Si el handler lanza una excepción, el `finally` registra `status_code="500"` y la duración real hasta el momento del fallo:
-
-```python
-status = "500"
-try:
-    response = await call_next(request)
-    status = str(response.status_code)
-    return response
-finally:
-    http_requests_total.labels(method=method, path=path, status_code=status).inc()
-    http_request_duration_seconds.labels(method=method, path=path).observe(duration)
-```
-
-Esto asegura que los errores 500 no desaparecen de las métricas: quedan visibles en la tasa de error del dashboard.
-
----
-
-### 3.4 Grafana se cae
-
-**Comportamiento:** Impacto cero en los servicios y en Prometheus. Grafana solo lee datos de Prometheus; no escribe ni participa en el path de instrumentación. Los datos siguen siendo scrapeados y almacenados por Prometheus. Cuando Grafana vuelve, el dashboard muestra el histórico completo del período caído.
-
----
-
-### 3.5 Prometheus se cae
-
-**Comportamiento:** Los servicios continúan funcionando y las métricas siguen acumulándose en memoria de cada proceso. Prometheus no scrapea durante su downtime, por lo que esos datos se pierden definitivamente: el modelo pull implica que si nadie pregunta, los datos no se guardan. Cuando Prometheus vuelve, retoma el scrape desde ese momento sin histórico del período caído.
-
----
-
-### 3.6 Reinicio de un servicio
-
-**Comportamiento:** Los contadores (`Counter`) y los histogramas (`Histogram`) se reinician a cero porque viven en memoria del proceso. Prometheus detecta el reinicio automáticamente porque los valores de los contadores retroceden: sus funciones `rate()` e `increase()` manejan correctamente el "counter reset" y no generan valores negativos en los gráficos.
+### 3.8 Reinicio de un servicio (counter reset)
+`Counter` e `Histogram` viven en memoria → se reinician a cero. Prometheus detecta el "counter reset" y
+`rate()`/`increase()` lo manejan sin generar valores negativos.
 
 ---
 
 ## 4. Trade-offs y limitaciones
 
-### Limitación 1: Solo se instrumentan llamadas gRPC unarias (`unary_unary`)
+### Limitación 1: solo se instrumentan llamadas gRPC unarias
+El interceptor Python retorna el handler sin envolver si `handler.unary_unary is None` (streaming no
+instrumentado). En el sistema actual **todos los métodos son unarios**, así que no afecta. Si se agregara un
+endpoint de streaming (p. ej. resultados en vivo), ese tráfico sería invisible para las métricas.
+**Por qué se aceptó:** instrumentar streaming triplica la complejidad (cuatro variantes + manejo de
+iteradores) para un caso que hoy no existe.
 
-El interceptor Python verifica `handler.unary_unary is None` y retorna el handler sin wrappear si la condición es verdadera:
+### Limitación 2: sampling de traces al 100%
+La configuración actual exporta **todos** los spans (sin `TraceIDRatioBased`). El documento advierte que
+"sin sampling, 100% de requests satura Jaeger en producción". **Por qué se aceptó:** en un entorno académico
+con tráfico bajo, el 100% maximiza la visibilidad para la demo y la corrección; en producción real se
+configuraría 10% cambiando solo el sampler (una línea), sin tocar la instrumentación.
 
-```python
-if handler.unary_unary is None:
-    return handler  # streaming no instrumentado
-```
+### Limitación 3: buckets de histograma fijos y no ajustados por servicio
+Todos usan `[.005,.01,.025,.05,.1,.25,.5,1,2.5,5]`. Si un servicio opera siempre <5ms o >5s, los percentiles
+de `histogram_quantile()` pierden precisión. **Por qué se aceptó:** ajustar buckets requiere observar la
+distribución real primero, histórico que no existe en un sistema recién instrumentado; el set elegido es el
+recomendado por `client_golang`.
 
-Esto significa que los métodos gRPC de tipo server-streaming, client-streaming o bidirectional-streaming **no generan métricas**. En el sistema actual todos los métodos expuestos son unarios, por lo que esto no afecta a la implementación. Sin embargo, si en el futuro se agrega un endpoint de streaming (por ejemplo, para transmitir resultados en tiempo real), ese tráfico será invisible para el sistema de observabilidad.
+### Limitación 4: umbrales de SLO/burn rate arbitrarios
+El SLO de 99% y los burn rates 14.4/6 son los valores canónicos del SRE Workbook, **no calibrados** con
+tráfico real de este sistema. Sin un mes de datos no se puede saber si 99% es alcanzable o demasiado
+laxo/estricto. **Por qué se aceptó:** son el punto de partida estándar y razonable; el ajuste fino es un
+ejercicio post-producción que requiere datos históricos.
 
-**Por qué se aceptó:** Instrumentar streaming requiere wrappers distintos para cada variante (`unary_stream`, `stream_unary`, `stream_stream`) y manejo de iteradores, lo que triplica la complejidad del interceptor para un caso de uso que no existe en el sistema actual.
+### Limitación 5: modelo pull pierde hasta 15 s ante crash
+Si un servicio crashea en el segundo 14 del ciclo, esas métricas nunca se recogieron. Un modelo push
+(StatsD) limitaría la pérdida al buffer en tránsito. **Por qué se aceptó:** pull es el estándar de facto,
+simplifica el despliegue (los servicios no saben dónde está Prometheus), facilita el service discovery y
+evita que un servicio misbehaving sature el servidor de métricas. 15 s de pérdida es aceptable sin SLOs de
+cuatro nueves.
 
----
-
-### Limitación 2: Detección del status gRPC usa internals privados como fallback
-
-La función `_status_from_context` determina si una llamada gRPC resultó en error inspeccionando el contexto de servidor:
-
-```python
-@staticmethod
-def _status_from_context(context) -> str:
-    code_getter = getattr(context, "code", None)
-    code = code_getter() if callable(code_getter) else None
-    if code is None:
-        state = getattr(context, "_state", None)   # API privada de grpcio
-        code = getattr(state, "code", None)
-    return "error" if code not in (None, grpc.StatusCode.OK) else "ok"
-```
-
-El fallback a `context._state.code` accede a un atributo interno no documentado de `grpcio`. Este atributo puede cambiar de nombre o desaparecer en versiones futuras de la librería sin aviso.
-
-**Por qué se aceptó:** La API pública `context.code()` no siempre retorna el código correcto cuando el handler no llama explícitamente a `context.set_code()` antes de retornar. El fallback fue necesario para detectar errores en handlers que usan el patrón "raise grpc.RpcError" en lugar de "set_code + return". Se acepta el riesgo porque el sistema fija la versión de `grpcio` en `requirements.txt` y los tests del interceptor verifican el comportamiento esperado.
-
----
-
-### Limitación 3: Los buckets del histograma son fijos y no están ajustados por servicio
-
-Todos los servicios usan los mismos buckets de latencia:
-
-```python
-_BUCKETS = [.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5]
-```
-
-Estos buckets tienen resolución razonable para latencias entre 5ms y 5 segundos. Si un servicio opera consistentemente bajo 5ms (ej. User Service en condiciones normales) o sobre 5 segundos (ej. Scoring con cálculos pesados), los percentiles calculados con `histogram_quantile()` serán imprecisos porque las observaciones caerán en un único bucket en lugar de estar distribuidas.
-
-**Por qué se aceptó:** Ajustar los buckets por servicio requiere observar la distribución real de latencias en producción durante un período representativo antes de poder definirlos. Con el sistema recién instrumentado no existe ese histórico. El set de buckets elegido cubre el rango operacional esperado para servicios gRPC internos de bajo cómputo y es el recomendado por la documentación de `prometheus/client_golang`.
+### Limitación 6: Alertmanager sin receiver externo real
+El routing/grouping/inhibition está configurado, pero los receivers apuntan a un webhook nulo (no hay
+Slack/PagerDuty porque requieren secretos). Las alertas son visibles en la UI de Alertmanager (:9093) pero no
+notifican fuera. **Por qué se aceptó:** demuestra el pipeline completo de alertas sin exponer credenciales;
+conectar un receiver real es cambiar la sección `receivers` del YAML.
 
 ---
 
-### Limitación 4: Modelo pull de Prometheus implica pérdida de datos ante crash
+## Apéndice A: Métricas por servicio
 
-Prometheus recolecta métricas activamente cada 15 segundos (modelo pull). Si un servicio falla en el segundo 14 del ciclo, las métricas de esos 14 segundos se pierden: nunca fueron recogidas. En un modelo push (ej. StatsD, InfluxDB line protocol) el servicio envía las métricas en el momento en que ocurren, por lo que la pérdida ante crash se limita al buffer en tránsito.
-
-**Por qué se aceptó:** Prometheus es el estándar de facto en observabilidad de microservicios. Su modelo pull simplifica el despliegue (los servicios no necesitan saber dónde está el servidor de métricas), facilita el descubrimiento de servicios, y evita que un servicio misbehaving sature el servidor de métricas con writes. La pérdida de 15 segundos de datos ante un crash es un trade-off aceptable para un sistema de gimnasia que no tiene SLOs de disponibilidad de cuatro nueves.
-
----
-
-## Apéndice: Métricas completas por servicio
-
-### Gateway (`/metrics` en `:8000`)
+### Gateway (`:8000/metrics`)
 | Métrica | Tipo | Labels |
 |---|---|---|
 | `http_requests_total` | Counter | `method, path, status_code` |
@@ -263,17 +254,43 @@ Prometheus recolecta métricas activamente cada 15 segundos (modelo pull). Si un
 | `grpc_outbound_calls_total` | Counter | `service, method, status` |
 | `grpc_outbound_call_duration_seconds` | Histogram | `service, method` |
 
-### User Service (`/metrics` en `:8001`) · Results Service (`/metrics` en `:9104`)
-| Métrica | Tipo | Labels |
-|---|---|---|
+### User (`:8001`) · Results (`:9104`)
 | `grpc_requests_total` | Counter | `method, status` |
 | `grpc_request_duration_seconds` | Histogram | `method` |
 
-### Roster Service (`/metrics` en `:9102`) · Scoring Service (`/metrics` en `:9103`)
-| Métrica | Tipo | Labels |
-|---|---|---|
+### Roster (`:9102`) · Scoring (`:9103`)
 | `grpc_requests_total` | Counter | `method, status` |
 | `grpc_request_duration_seconds` | Histogram | `method` |
-| `go_goroutines` | Gauge | — (runtime Go automático) |
-| `process_resident_memory_bytes` | Gauge | — |
-| `process_cpu_seconds_total` | Counter | — |
+| `go_goroutines`, `process_*` | Gauge | runtime Go (Saturación, automático) |
+
+## Apéndice B: PromQL / LogQL clave
+
+```promql
+# Tráfico gRPC por servicio
+sum(rate(grpc_requests_total[5m])) by (job)
+# Tasa de error gRPC
+sum(rate(grpc_requests_total{status="error"}[5m])) by (job)
+# p99 de latencia
+histogram_quantile(0.99, sum(rate(grpc_request_duration_seconds_bucket[5m])) by (job, le))
+# SLI: % éxito
+sum(rate(grpc_requests_total{status="ok"}[5m])) / sum(rate(grpc_requests_total[5m]))
+# Burn rate (SLO 99%)
+(sum(rate(grpc_requests_total{status="error"}[1h])) by (job)
+ / sum(rate(grpc_requests_total[1h])) by (job)) / (1 - 0.99)
+```
+
+```logql
+{service="gateway"} | json | trace_id="<id>"     # logs de un request por trace_id
+{service="roster-service", level="error"}          # errores de un servicio
+```
+
+## Apéndice C: Stack de observabilidad (puertos)
+
+| Componente | URL | Rol |
+|---|---|---|
+| Grafana | http://localhost:3000 (admin/admin) | Visualización unificada |
+| Prometheus | http://localhost:9090 | TSDB + scrape + reglas |
+| Alertmanager | http://localhost:9093 | Routing de alertas |
+| Jaeger | http://localhost:16686 | Waterfall de traces |
+| Loki | http://localhost:3100 | Agregación de logs |
+| node-exporter | http://localhost:9100 | Métricas USE del host |
