@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ============================================
   # Bases de Datos (todas MongoDB)
@@ -162,17 +160,17 @@ services:
       dockerfile: Dockerfile
     container_name: scoring-service
     environment:
-      PORT: ${SCORING_PORT}
-      DB_HOST: ${SCORING_DB_HOST}
-      DB_PORT: ${MONGO_PORT}
-      DB_NAME: ${MONGO_INITDB_SCORING}
-      MONGO_CONNECT_TIMEOUT: ${MONGO_CONNECT_TIMEOUT}
-      MONGO_MAX_RETRIES: ${MONGO_MAX_RETRIES}
-      MONGO_RETRY_BACKOFF_BASE: ${MONGO_RETRY_BACKOFF_BASE}
+      PORT: ${SCORING_PORT:-8003}
+      DB_HOST: ${SCORING_DB_HOST:-scoring-db}
+      DB_PORT: ${MONGO_PORT:-27017}
+      DB_NAME: ${MONGO_INITDB_SCORING:-scoring_db}
+      MONGO_CONNECT_TIMEOUT: ${MONGO_CONNECT_TIMEOUT:-10}
+      MONGO_MAX_RETRIES: ${MONGO_MAX_RETRIES:-3}
+      MONGO_RETRY_BACKOFF_BASE: ${MONGO_RETRY_BACKOFF_BASE:-100}
       OTEL_SERVICE_NAME: scoring-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
-      - "${SCORING_PORT}:${SCORING_PORT}"
+      - "${SCORING_PORT:-8003}:${SCORING_PORT:-8003}"
       - "9103:9103"
     networks:
       - internal-network
@@ -180,7 +178,7 @@ services:
       scoring-db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "apk add --no-cache netcat-openbsd > /dev/null 2>&1; nc -z localhost ${SCORING_PORT} || exit 1"]
+      test: ["CMD-SHELL", "nc -z localhost ${SCORING_PORT:-8003} || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -214,7 +212,7 @@ services:
   # Observabilidad
   # ============================================
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.5.4
     container_name: prometheus
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -225,7 +223,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
     ports:
-      - "9090:9090"
+      - "${PROMETHEUS_PORT:-9090}:9090"
     networks:
       - internal-network
     depends_on:
@@ -237,19 +235,19 @@ services:
       - alertmanager
 
   alertmanager:
-    image: prom/alertmanager:latest
+    image: prom/alertmanager:v0.33.0
     container_name: alertmanager
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
     ports:
-      - "9093:9093"
+      - "${ALERTMANAGER_PORT:-9093}:9093"
     networks:
       - internal-network
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.1.0
     container_name: grafana
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
@@ -259,17 +257,17 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3001:3000"
+      - "${GRAFANA_PORT:-3001}:3000"
     networks:
       - internal-network
     depends_on:
       - prometheus
 
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.11.1
     container_name: node-exporter
     ports:
-      - "9100:9100"
+      - "${NODE_EXPORTER_PORT:-9100}:9100"
     networks:
       - internal-network
 
@@ -280,9 +278,7 @@ services:
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
-      - "16686:16686"   # UI
-      - "4317:4317"     # OTLP gRPC
-      - "4318:4318"     # OTLP HTTP
+      - "${JAEGER_UI_PORT:-16686}:16686"
     networks:
       - internal-network
 
@@ -295,13 +291,13 @@ services:
       - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
       - loki-data:/loki
     ports:
-      - "3100:3100"
+      - "${LOKI_PORT:-3100}:3100"
     networks:
       - internal-network
 
   # Agente de logs — Grafana Alloy (sucesor de Promtail)
   alloy:
-    image: grafana/alloy:latest
+    image: grafana/alloy:v1.17.0
     container_name: alloy
     command:
       - run
@@ -310,8 +306,9 @@ services:
     volumes:
       - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
     ports:
-      - "12345:12345"
+      - "${ALLOY_UI_PORT:-12345}:12345"
     networks:
       - internal-network
     depends_on:
@@ -334,3 +331,4 @@ volumes:
   prometheus-data:
   grafana-data:
   loki-data:
+  alloy-data:

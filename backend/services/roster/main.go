@@ -8,16 +8,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path"
 	"syscall"
 	"time"
 
-	pb "roster-service/pb"
 	"roster-service/internal/handler"
 	"roster-service/internal/metrics"
 	"roster-service/internal/repository"
 	"roster-service/internal/service"
 	"roster-service/internal/tracing"
+	pb "roster-service/pb"
 
 	"github.com/joho/godotenv"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -97,18 +96,8 @@ func main() {
 				defer cancel()
 				return handler(ctx, req)
 			},
-			func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-				start := time.Now()
-				resp, err := handler(ctx, req)
-				method := path.Base(info.FullMethod)
-				status := "ok"
-				if err != nil {
-					status = "error"
-				}
-				metrics.GRPCRequestsTotal.WithLabelValues(method, status).Inc()
-				metrics.GRPCRequestDuration.WithLabelValues(method).Observe(time.Since(start).Seconds())
-				return resp, err
-			},
+			metrics.UnaryServerInterceptor,
+			tracing.UnaryServerLoggingInterceptor(ServiceName),
 		),
 	)
 

@@ -4,8 +4,8 @@ global:
 # ============================================================
 # Routing: agrupa por alertname+job, escala los critical aparte.
 # Sin integración externa real (Slack/PagerDuty requieren secretos):
-# se usa un receiver webhook nulo para que Alertmanager opere de
-# punta a punta y las alertas sean visibles en su UI (:9093).
+# se usan receivers sin integración; las alertas se agrupan y son
+# visibles en la UI (:9093) sin generar reintentos contra un webhook falso.
 # ============================================================
 route:
   group_by: ['alertname', 'job']
@@ -30,10 +30,4 @@ inhibit_rules:
 
 receivers:
   - name: 'default'
-    webhook_configs:
-      - url: 'http://alertmanager:9093/-/healthy'
-        send_resolved: true
   - name: 'critical'
-    webhook_configs:
-      - url: 'http://alertmanager:9093/-/healthy'
-        send_resolved: true

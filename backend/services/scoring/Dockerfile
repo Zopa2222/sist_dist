@@ -15,7 +15,7 @@ FROM alpine:latest
 
 WORKDIR /app
 
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates netcat-openbsd
 
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 

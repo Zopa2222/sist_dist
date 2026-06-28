@@ -6,7 +6,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"path"
 	"time"
 
 	"scoring-service/internal/config"
@@ -71,18 +70,10 @@ func main() {
 
 	srv := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
-		grpc.UnaryInterceptor(func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-			start := time.Now()
-			resp, err := handler(ctx, req)
-			method := path.Base(info.FullMethod)
-			status := "ok"
-			if err != nil {
-				status = "error"
-			}
-			metrics.GRPCRequestsTotal.WithLabelValues(method, status).Inc()
-			metrics.GRPCRequestDuration.WithLabelValues(method).Observe(time.Since(start).Seconds())
-			return resp, err
-		}),
+		grpc.ChainUnaryInterceptor(
+			metrics.UnaryServerInterceptor,
+			tracing.UnaryServerLoggingInterceptor("scoring-service"),
+		),
 	)
 	pb.RegisterScoringServiceServer(srv, h)
 	reflection.Register(srv)

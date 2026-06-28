@@ -20,9 +20,10 @@
         "type": "query",
         "label": "Servicio",
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values(grpc_requests_total, job)",
+        "query": "label_values(up{job=~\"gateway|user-service|roster-service|scoring-service|results-service\"}, job)",
         "refresh": 2,
         "includeAll": true,
+        "allValue": ".*",
         "multi": true,
         "current": { "text": "All", "value": "$__all" }
       }
@@ -44,7 +45,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(grpc_requests_total[5m])) by (job)",
+          "expr": "sum(rate(grpc_requests_total{job=~\"$service\"}[5m])) by (job)",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -66,7 +67,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(grpc_requests_total{status=\"error\"}[5m])) by (job)",
+          "expr": "sum(rate(grpc_requests_total{job=~\"$service\", status=\"error\"}[5m])) by (job)",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -98,13 +99,13 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.99, sum(rate(grpc_request_duration_seconds_bucket[5m])) by (job, le))",
+          "expr": "histogram_quantile(0.99, sum(rate(grpc_request_duration_seconds_bucket{job=~\"$service\", status=\"ok\"}[5m])) by (job, le))",
           "legendFormat": "p99 {{job}}",
           "refId": "A"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.50, sum(rate(grpc_request_duration_seconds_bucket[5m])) by (job, le))",
+          "expr": "histogram_quantile(0.50, sum(rate(grpc_request_duration_seconds_bucket{job=~\"$service\", status=\"ok\"}[5m])) by (job, le))",
           "legendFormat": "p50 {{job}}",
           "refId": "B"
         }
@@ -133,7 +134,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(http_requests_total[5m])) by (path)",
+          "expr": "sum(rate(http_requests_total{job=~\"$service\"}[5m])) by (path)",
           "legendFormat": "{{path}}",
           "refId": "A"
         }
@@ -155,7 +156,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (path, le))",
+          "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job=~\"$service\", status=\"ok\"}[5m])) by (path, le))",
           "legendFormat": "p99 {{path}}",
           "refId": "A"
         }
@@ -184,7 +185,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(grpc_outbound_calls_total[5m])) by (service)",
+          "expr": "sum(rate(grpc_outbound_calls_total{service=~\"$service\"}[5m])) by (service)",
           "legendFormat": "{{service}}",
           "refId": "A"
         }
@@ -206,7 +207,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.99, sum(rate(grpc_outbound_call_duration_seconds_bucket[5m])) by (service, le))",
+          "expr": "histogram_quantile(0.99, sum(rate(grpc_outbound_call_duration_seconds_bucket{service=~\"$service\", status=\"ok\"}[5m])) by (service, le))",
           "legendFormat": "p99 {{service}}",
           "refId": "A"
         }
@@ -228,7 +229,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(grpc_outbound_calls_total{status=\"error\"}[5m])) by (service)",
+          "expr": "sum(rate(grpc_outbound_calls_total{service=~\"$service\", status=\"error\"}[5m])) by (service)",
           "legendFormat": "{{service}}",
           "refId": "A"
         }
@@ -267,7 +268,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "process_resident_memory_bytes{job=~\"gateway|user-service|results-service|roster-service|scoring-service\"}",
+          "expr": "process_resident_memory_bytes{job=~\"$service\"}",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -289,7 +290,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(process_cpu_seconds_total{job=~\"gateway|user-service|results-service|roster-service|scoring-service\"}[5m])) by (job)",
+          "expr": "sum(rate(process_cpu_seconds_total{job=~\"$service\"}[5m])) by (job)",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -318,7 +319,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "go_goroutines",
+          "expr": "go_goroutines{job=~\"$service\"}",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -382,8 +383,8 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(grpc_requests_total{job=~\"$service\", status=\"ok\"}[5m])) / sum(rate(grpc_requests_total{job=~\"$service\"}[5m]))",
-          "legendFormat": "SLI",
+          "expr": "(sum(rate(grpc_requests_total{job=~\"$service\", status=\"ok\"}[5m])) by (job) / sum(rate(grpc_requests_total{job=~\"$service\"}[5m])) by (job)) or (sum(rate(http_requests_total{job=~\"$service\", status_code!~\"5..\"}[5m])) by (job) / sum(rate(http_requests_total{job=~\"$service\"}[5m])) by (job))",
+          "legendFormat": "SLI {{job}}",
           "refId": "A"
         }
       ],
@@ -413,7 +414,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "(sum(rate(grpc_requests_total{job=~\"$service\", status=\"error\"}[1h])) by (job) / sum(rate(grpc_requests_total{job=~\"$service\"}[1h])) by (job)) / (1 - 0.99)",
+          "expr": "((sum(rate(grpc_requests_total{job=~\"$service\", status=\"error\"}[1h])) by (job) / sum(rate(grpc_requests_total{job=~\"$service\"}[1h])) by (job)) / (1 - 0.99)) or ((sum(rate(http_requests_total{job=~\"$service\", status_code=~\"5..\"}[1h])) by (job) / sum(rate(http_requests_total{job=~\"$service\"}[1h])) by (job)) / (1 - 0.99))",
           "legendFormat": "burn 1h {{job}}",
           "refId": "A"
         }
@@ -454,7 +455,7 @@
       "targets": [
         {
           "datasource": { "type": "loki", "uid": "loki" },
-          "expr": "{service=~\"gateway|user-service|roster-service|scoring-service|results-service\"}",
+          "expr": "{service=~\"$service\"}",
           "refId": "A"
         }
       ],

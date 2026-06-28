@@ -33,8 +33,10 @@ loki.source.docker "containers" {
   forward_to = [loki.process.parse.receiver]
 }
 
-// 4. Procesa: intenta parsear JSON estructurado para extraer
-//    level y trace_id como labels consultables en LogQL.
+// 4. Procesa JSON estructurado. Solo `level` se convierte en label
+//    de baja cardinalidad; `trace_id` queda dentro del JSON para
+//    consultarlo con `| json | trace_id="..."` sin crear una serie
+//    de Loki por request.
 loki.process "parse" {
   // Extrae campos si la línea es JSON (structured logging).
   stage.json {

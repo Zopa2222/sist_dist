@@ -3,13 +3,15 @@ Observabilidad — métricas Prometheus para el User Service.
 
 Expone:
   - grpc_requests_total           Counter   [method, status]
-  - grpc_request_duration_seconds  Histogram [method]
+  - grpc_request_duration_seconds  Histogram [method, status]
 """
+import logging
 import time
 import grpc
 from prometheus_client import Counter, Histogram
 
 _BUCKETS = [.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5]
+_log = logging.getLogger("user.observability")
 
 grpc_requests_total = Counter(
     "grpc_requests_total",
@@ -20,7 +22,7 @@ grpc_requests_total = Counter(
 grpc_request_duration_seconds = Histogram(
     "grpc_request_duration_seconds",
     "Inbound gRPC request duration in seconds",
-    ["method"],
+    ["method", "status"],
     buckets=_BUCKETS,
 )
 
@@ -67,9 +69,19 @@ class MetricsInterceptor(grpc.ServerInterceptor):
                 status = "error"
                 raise
             finally:
+                duration = time.perf_counter() - start
                 grpc_requests_total.labels(method=method_name, status=status).inc()
-                grpc_request_duration_seconds.labels(method=method_name).observe(
-                    time.perf_counter() - start
+                grpc_request_duration_seconds.labels(
+                    method=method_name, status=status
+                ).observe(duration)
+                _log.log(
+                    logging.ERROR if status == "error" else logging.INFO,
+                    "grpc_request_completed",
+                    extra={
+                        "rpc_method": method_name,
+                        "status": status,
+                        "duration_seconds": duration,
+                    },
                 )
 
         return wrapper

@@ -42,6 +42,16 @@ class _JsonTraceFormatter(logging.Formatter):
             "message": record.getMessage(),
             "trace_id": trace_id,
         }
+        for field in (
+            "http_method",
+            "http_path",
+            "rpc_method",
+            "status_code",
+            "status",
+            "duration_seconds",
+        ):
+            if hasattr(record, field):
+                payload[field] = getattr(record, field)
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=False)
