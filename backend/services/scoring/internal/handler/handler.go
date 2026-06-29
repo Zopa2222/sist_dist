@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"log"
 
 	pb "scoring-service/pb"
@@ -59,6 +60,10 @@ func (h *Handler) StoreScore(ctx context.Context, req *pb.StoreScoreRequest) (*p
 		log.Printf("[HANDLER] Error storing score: %v", err)
 		return &pb.StoreScoreResponse{Ok: false}, err
 	}
+	if score == nil {
+		log.Printf("[HANDLER] StoreScore returned nil score without error")
+		return &pb.StoreScoreResponse{Ok: false}, fmt.Errorf("internal error: nil score")
+	}
 
 	return &pb.StoreScoreResponse{
 		Ok: true,
@@ -81,6 +86,10 @@ func (h *Handler) UpdateScore(ctx context.Context, req *pb.UpdateScoreRequest) (
 	if err != nil {
 		log.Printf("[HANDLER] Error updating score: %v", err)
 		return &pb.UpdateScoreResponse{Ok: false}, err
+	}
+	if score == nil {
+		log.Printf("[HANDLER] UpdateScore returned nil score without error")
+		return &pb.UpdateScoreResponse{Ok: false}, fmt.Errorf("internal error: nil score")
 	}
 
 	return &pb.UpdateScoreResponse{

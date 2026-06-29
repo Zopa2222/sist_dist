@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"sort"
 
@@ -131,11 +132,11 @@ func toProtoPublicScore(doc model.GymnastDocument) *pb.PublicScore {
 }
 
 // RecalculateGymnast fetches a gymnast's scores, computes the total, updates it in DB, and returns the Score.
-func (s *Service) RecalculateGymnast(ctx context.Context, championship, category, rut string) *pb.Score {
+func (s *Service) RecalculateGymnast(ctx context.Context, championship, category, rut string) (*pb.Score, error) {
 	doc, err := s.repo.GetGymnast(ctx, championship, category, rut)
 	if err != nil {
 		log.Printf("[SERVICE] Error fetching gymnast for recalculation: %v", err)
-		return nil
+		return nil, fmt.Errorf("gymnast %s not found in %s/%s: %w", rut, championship, category, err)
 	}
 
 	var dbVal, daVal, descVal float64
@@ -167,7 +168,7 @@ func (s *Service) RecalculateGymnast(ctx context.Context, championship, category
 		Desc:  descVal,
 		Total:      total,
 		IsPublic:   doc.IsPublic,
-	}
+	}, nil
 }
 
 // InitializeChampionship creates a championship with categories and gymnasts.
@@ -180,7 +181,7 @@ func (s *Service) StoreScore(ctx context.Context, championship, category, gymnas
 	if err := s.repo.StoreScore(ctx, championship, category, gymnastRut, role, value); err != nil {
 		return nil, err
 	}
-	return s.RecalculateGymnast(ctx, championship, category, gymnastRut), nil
+	return s.RecalculateGymnast(ctx, championship, category, gymnastRut)
 }
 
 // UpdateScore updates a specific score and recalculates the total.
@@ -188,7 +189,7 @@ func (s *Service) UpdateScore(ctx context.Context, championship, category, gymna
 	if err := s.repo.UpdateScore(ctx, championship, category, gymnastRut, role, index, value); err != nil {
 		return nil, err
 	}
-	return s.RecalculateGymnast(ctx, championship, category, gymnastRut), nil
+	return s.RecalculateGymnast(ctx, championship, category, gymnastRut)
 }
 
 // GetFinalResults returns all gymnasts in a category with full scores.
