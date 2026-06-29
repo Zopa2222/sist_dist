@@ -4,6 +4,7 @@ import threading
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
+from prometheus_client import make_asgi_app
 
 from config import settings
 from database import init_db, ping_db
@@ -13,7 +14,14 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s",
 )
 
+# Observabilidad: tracing distribuido + logging estructurado con trace_id.
+from tracing import init_tracing, instrument_fastapi, setup_logging
+
+setup_logging()
+init_tracing(instrument_grpc_server=True)
+
 app = FastAPI(title="User Service", version="1.0.0")
+instrument_fastapi(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -22,6 +30,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.mount("/metrics", make_asgi_app())
 
 
 @app.get("/")

@@ -2,7 +2,6 @@ import logging
 import os
 import sys
 import time
-import uuid
 from concurrent import futures
 from contextvars import ContextVar
 
@@ -11,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from config import settings
 from database import SessionLocal, init_db
+from metrics import MetricsInterceptor
 from repository import UserRepository
 from user_service import UserService
 
@@ -163,6 +163,7 @@ def serve():
     bootstrap_database()
     server = grpc.server(
         futures.ThreadPoolExecutor(max_workers=10),
+        interceptors=[MetricsInterceptor()],
         options=[
             ("grpc.keepalive_time_ms", 60000),
             ("grpc.keepalive_timeout_ms", 20000),

@@ -219,8 +219,8 @@ else:
     print(f"SOME TESTS FAILED ({failed})")
 
 # ── Endpoint coverage check ──
-print(f"\n--- ENDPOINT COVERAGE ---")
-route_paths = {r.path for r in app.routes}
+print("\n--- ENDPOINT COVERAGE ---")
+route_paths = set(app.openapi()["paths"])
 spec_endpoints = [
     "/", "/health", "/status",
     "/login", "/users", "/users/deactivate-all", "/upload/users",

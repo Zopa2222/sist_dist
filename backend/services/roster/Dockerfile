@@ -1,4 +1,4 @@
-FROM golang:1.24-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
@@ -21,8 +21,8 @@ FROM alpine:latest
 
 WORKDIR /app
 
-# Install dependencies
-RUN apk add --no-cache ca-certificates
+# Install runtime dependencies
+RUN apk add --no-cache ca-certificates netcat-openbsd
 
 # Create non-root user
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup

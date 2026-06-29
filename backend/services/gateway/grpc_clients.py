@@ -6,11 +6,13 @@ import os
 import sys
 import logging
 import time
+from collections import namedtuple
 
 import grpc
 import pybreaker
 
 from circuit_breaker import get_guard, BulkheadFullError
+from metrics import TrackedStub
 from middleware import get_request_id
 
 log = logging.getLogger("gateway.grpc_clients")
@@ -39,6 +41,33 @@ GRPC_KEEPALIVE_TIMEOUT_MS = int(os.getenv("GRPC_KEEPALIVE_TIMEOUT_MS", "10000"))
 GRPC_KEEPALIVE_PERMIT_WITHOUT_CALLS = os.getenv("GRPC_KEEPALIVE_PERMIT_WITHOUT_CALLS", "1") == "1"
 
 
+class _ClientCallDetails(
+    namedtuple(
+        "_ClientCallDetailsBase",
+        ("method", "timeout", "metadata", "credentials", "wait_for_ready", "compression"),
+    ),
+    grpc.ClientCallDetails,
+):
+    pass
+
+
+class _RequestIDInterceptor(grpc.UnaryUnaryClientInterceptor):
+    def intercept_unary_unary(self, continuation, client_call_details, request):
+        metadata = list(client_call_details.metadata or ())
+        if not any(key.lower() == "x-request-id" for key, _ in metadata):
+            metadata.append(("x-request-id", get_request_id()))
+
+        details = _ClientCallDetails(
+            client_call_details.method,
+            client_call_details.timeout,
+            metadata,
+            client_call_details.credentials,
+            getattr(client_call_details, "wait_for_ready", None),
+            getattr(client_call_details, "compression", None),
+        )
+        return continuation(details, request)
+
+
 def _create_channel(host, port):
     target = f"{host}:{port}"
     options = [
@@ -48,7 +77,8 @@ def _create_channel(host, port):
         ("grpc.http2.min_time_between_pings_ms", 10000),
         ("grpc.http2.max_pings_without_data", 0),
     ]
-    return grpc.insecure_channel(target, options=options)
+    channel = grpc.insecure_channel(target, options=options)
+    return grpc.intercept_channel(channel, _RequestIDInterceptor())
 
 
 def _retry_rpc(stub_fn, rpc_fn, service_name, max_retries=GRPC_MAX_RETRIES):
@@ -62,7 +92,6 @@ def _retry_rpc(stub_fn, rpc_fn, service_name, max_retries=GRPC_MAX_RETRIES):
     Raises BulkheadFullError if all concurrent slots for this backend are in use.
     """
     guard = get_guard(service_name)
-    metadata = [("x-request-id", get_request_id())]
 
     # --- Bulkhead: acquire concurrency slot ---
     if not guard.try_acquire():
@@ -74,33 +103,15 @@ def _retry_rpc(stub_fn, rpc_fn, service_name, max_retries=GRPC_MAX_RETRIES):
 
     try:
         for attempt in range(max_retries + 1):
+            channel = None
             try:
                 stub, channel = stub_fn()
 
-                def _call():
-                    try:
-                        return rpc_fn(stub, metadata=metadata)
-                    except TypeError:
-                        return rpc_fn(stub)
-
-                result = guard.circuit.call(_call)
-                channel.close()
-                return result
+                return guard.circuit.call(lambda: rpc_fn(stub))
             except pybreaker.CircuitBreakerError:
-                if hasattr(stub, "channel") and hasattr(stub.channel, "close"):
-                    try:
-                        stub.channel.close()
-                    except Exception:
-                        pass
                 log.warning("%s: circuit open — failing fast", service_name)
                 raise
             except grpc.RpcError as e:
-                if hasattr(e, "channel") and hasattr(e.channel, "close"):
-                    try:
-                        e.channel.close()
-                    except Exception:
-                        pass
-
                 code = e.code() if hasattr(e, "code") else grpc.StatusCode.UNKNOWN
                 is_retryable = code in (
                     grpc.StatusCode.UNAVAILABLE,
@@ -126,6 +137,9 @@ def _retry_rpc(stub_fn, rpc_fn, service_name, max_retries=GRPC_MAX_RETRIES):
                     time.sleep(delay)
                     continue
                 raise
+            finally:
+                if channel is not None:
+                    channel.close()
     finally:
         # --- Bulkhead: release concurrency slot ---
         guard.release()
@@ -134,25 +148,25 @@ def _retry_rpc(stub_fn, rpc_fn, service_name, max_retries=GRPC_MAX_RETRIES):
 def user_stub():
     import user_pb2_grpc
     channel = _create_channel(USER_SERVICE_HOST, USER_SERVICE_PORT)
-    return user_pb2_grpc.UserServiceStub(channel), channel
+    return TrackedStub(user_pb2_grpc.UserServiceStub(channel), "user-service"), channel
 
 
 def roster_stub():
     import roster_pb2_grpc
     channel = _create_channel(ROSTER_SERVICE_HOST, ROSTER_SERVICE_PORT)
-    return roster_pb2_grpc.RosterServiceStub(channel), channel
+    return TrackedStub(roster_pb2_grpc.RosterServiceStub(channel), "roster-service"), channel
 
 
 def scoring_stub():
     import scoring_pb2_grpc
     channel = _create_channel(SCORING_SERVICE_HOST, SCORING_SERVICE_PORT)
-    return scoring_pb2_grpc.ScoringServiceStub(channel), channel
+    return TrackedStub(scoring_pb2_grpc.ScoringServiceStub(channel), "scoring-service"), channel
 
 
 def results_stub():
     import results_pb2_grpc
     channel = _create_channel(RESULTS_SERVICE_HOST, RESULTS_SERVICE_PORT)
-    return results_pb2_grpc.ResultsServiceStub(channel), channel
+    return TrackedStub(results_pb2_grpc.ResultsServiceStub(channel), "results-service"), channel
 
 
 def check_service_availability(stub_fn, service_name, rpc_call_fn=None):

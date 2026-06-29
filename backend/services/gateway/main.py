@@ -9,6 +9,7 @@ import logging
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import make_asgi_app
 
 from middleware import RequestIDMiddleware, RequestIDFilter
 
@@ -22,13 +23,23 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s",
 )
-for handler in logging.root.handlers:
-    handler.addFilter(RequestIDFilter())
 
 log = logging.getLogger("gateway")
 
-app = FastAPI(title="Gateway Service - Ritmica Chile", version="2.0.0")
+# Observabilidad: tracing distribuido + logging estructurado con trace_id.
+from tracing import init_tracing, instrument_fastapi, setup_logging
 
+setup_logging()
+for handler in logging.root.handlers:
+    handler.addFilter(RequestIDFilter())
+init_tracing(instrument_grpc_server=True)
+
+app = FastAPI(title="Gateway Service - Ritmica Chile", version="2.0.0")
+instrument_fastapi(app)
+
+from metrics import MetricsMiddleware
+
+app.add_middleware(MetricsMiddleware)
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -37,6 +48,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.mount("/metrics", make_asgi_app())
 
 from routes.health import router as health_router
 from routes.auth import router as auth_router

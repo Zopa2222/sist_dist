@@ -1,0 +1,33 @@
+global:
+  resolve_timeout: 5m
+
+# ============================================================
+# Routing: agrupa por alertname+job, escala los critical aparte.
+# Sin integración externa real (Slack/PagerDuty requieren secretos):
+# se usan receivers sin integración; las alertas se agrupan y son
+# visibles en la UI (:9093) sin generar reintentos contra un webhook falso.
+# ============================================================
+route:
+  group_by: ['alertname', 'job']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'default'
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: 'critical'
+      group_wait: 10s
+
+inhibit_rules:
+  # Si un target está caído (critical), no spamear alertas de error/latencia
+  # del mismo job: la causa raíz ya está notificada.
+  - source_matchers:
+      - alertname = "TargetDown"
+    target_matchers:
+      - severity = "warning"
+    equal: ['job']
+
+receivers:
+  - name: 'default'
+  - name: 'critical'

@@ -1,0 +1,124 @@
+groups:
+  # ============================================================
+  # SLOs y burn rate — alertar en síntomas, no en causas
+  # SLO objetivo: 99% de requests gRPC exitosos (error budget 1%)
+  # ============================================================
+  - name: slo_burn_rate
+    rules:
+      # Burn rate rápido: budget mensual agotado en ~2 días.
+      # Ventana larga (1h) confirmada con ventana corta (5m) para evitar
+      # falsos positivos por picos transitorios.
+      - alert: SLOErrorBudgetBurnFast
+        expr: |
+          (
+            sum(rate(grpc_requests_total{status="error"}[1h])) by (job)
+            /
+            sum(rate(grpc_requests_total[1h])) by (job)
+          ) / (1 - 0.99) > 14.4
+          and
+          (
+            sum(rate(grpc_requests_total{status="error"}[5m])) by (job)
+            /
+            sum(rate(grpc_requests_total[5m])) by (job)
+          ) / (1 - 0.99) > 14.4
+        for: 2m
+        labels:
+          severity: critical
+          signal: errors
+        annotations:
+          summary: "Burn rate >14.4x en {{ $labels.job }}"
+          description: "El error budget de {{ $labels.job }} se agota en ~2 días al ritmo actual. Requiere acción inmediata."
+
+      # Burn rate lento: budget mensual agotado en ~5 días.
+      - alert: SLOErrorBudgetBurnSlow
+        expr: |
+          (
+            sum(rate(grpc_requests_total{status="error"}[6h])) by (job)
+            /
+            sum(rate(grpc_requests_total[6h])) by (job)
+          ) / (1 - 0.99) > 6
+          and
+          (
+            sum(rate(grpc_requests_total{status="error"}[30m])) by (job)
+            /
+            sum(rate(grpc_requests_total[30m])) by (job)
+          ) / (1 - 0.99) > 6
+        for: 15m
+        labels:
+          severity: warning
+          signal: errors
+        annotations:
+          summary: "Burn rate >6x en {{ $labels.job }}"
+          description: "El error budget de {{ $labels.job }} se consume 6x más rápido de lo esperado."
+
+  # ============================================================
+  # Síntomas Golden Signals — degradación visible al usuario
+  # ============================================================
+  - name: golden_signals
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(grpc_requests_total{status="error"}[5m])) by (job)
+          /
+          sum(rate(grpc_requests_total[5m])) by (job) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          signal: errors
+        annotations:
+          summary: "Tasa de error >5% en {{ $labels.job }}"
+          description: "{{ $labels.job }} tiene más de 5% de requests gRPC fallidos durante 5 minutos."
+
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(grpc_request_duration_seconds_bucket{status="ok"}[5m])) by (job, le)
+          ) > 2
+        for: 10m
+        labels:
+          severity: warning
+          signal: latency
+        annotations:
+          summary: "p99 >2s en {{ $labels.job }}"
+          description: "El 1% de usuarios de {{ $labels.job }} espera más de 2s durante 10 minutos."
+
+      - alert: GatewayHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status_code=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          signal: errors
+        annotations:
+          summary: "Gateway >5% de respuestas 5xx"
+          description: "El gateway está devolviendo más de 5% de errores 5xx durante 5 minutos."
+
+      - alert: GatewayHighLatencyP99
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{status="ok"}[5m])) by (le)
+          ) > 2
+        for: 10m
+        labels:
+          severity: warning
+          signal: latency
+        annotations:
+          summary: "Gateway p99 >2s"
+          description: "El 1% de requests HTTP exitosos espera más de 2s durante 10 minutos."
+
+  # ============================================================
+  # Disponibilidad — target caído (pull model)
+  # ============================================================
+  - name: availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          signal: availability
+        annotations:
+          summary: "Target {{ $labels.job }} caído"
+          description: "Prometheus no puede scrapear {{ $labels.instance }} ({{ $labels.job }}) hace más de 1 minuto."

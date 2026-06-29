@@ -9,7 +9,7 @@ import os
 import requests
 import openpyxl
 
-BASE = "http://localhost:8000"
+BASE = os.getenv("E2E_BASE_URL", "http://localhost:8000").rstrip("/")
 CHAMPIONSHIP = "test_zona_norte_2026"
 CATEGORY = "PEQUE_ML1"
 BANCA = 1

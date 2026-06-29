@@ -5,19 +5,24 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	pb "roster-service/pb"
 	"roster-service/internal/handler"
+	"roster-service/internal/metrics"
 	"roster-service/internal/repository"
 	"roster-service/internal/service"
+	"roster-service/internal/tracing"
+	pb "roster-service/pb"
 
 	"github.com/joho/godotenv"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
@@ -43,6 +48,10 @@ func main() {
 	dbPort := getEnv("DB_PORT", "27017")
 	dbName := getEnv("DB_NAME", "roster_db")
 
+	// Observabilidad: distributed tracing hacia Jaeger.
+	shutdownTracing := tracing.Init(context.Background(), ServiceName)
+	defer shutdownTracing()
+
 	mongoURI := fmt.Sprintf("mongodb://%s:%s", dbHost, dbPort)
 
 	// 2. Inicializar conexión a base de datos
@@ -66,7 +75,17 @@ func main() {
 	svc := service.NewRosterService(repo)
 	hdl := handler.NewRosterHandler(svc)
 
-	// 4. Iniciar Servidor gRPC
+	// 4. Servidor HTTP para métricas Prometheus
+	go func() {
+		mux := http.NewServeMux()
+		mux.Handle("/metrics", promhttp.Handler())
+		log.Println("Metrics server on :9102")
+		if err := http.ListenAndServe(":9102", mux); err != nil {
+			log.Printf("Metrics server error: %v", err)
+		}
+	}()
+
+	// 5. Iniciar Servidor gRPC
 	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		log.Fatalf("Error al escuchar en puerto %s: %v", port, err)
@@ -83,25 +102,29 @@ func main() {
 			MinTime:             10 * time.Second,
 			PermitWithoutStream: true,
 		}),
-		grpc.UnaryInterceptor(func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-			// Extract request-id from incoming gRPC metadata
-			if md, ok := metadata.FromIncomingContext(ctx); ok {
-				if ids := md.Get("x-request-id"); len(ids) > 0 {
-					ctx = context.WithValue(ctx, contextKey("request_id"), ids[0])
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+		grpc.ChainUnaryInterceptor(
+			func(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+				if md, ok := metadata.FromIncomingContext(ctx); ok {
+					if ids := md.Get("x-request-id"); len(ids) > 0 {
+						ctx = context.WithValue(ctx, contextKey("request_id"), ids[0])
+					}
 				}
-			}
-			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			defer cancel()
-			return handler(ctx, req)
-		}),
+				ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				defer cancel()
+				return handler(ctx, req)
+			},
+			metrics.UnaryServerInterceptor,
+			tracing.UnaryServerLoggingInterceptor(ServiceName),
+		),
 	)
 
 	// Registro de servicios
 	pb.RegisterRosterServiceServer(grpcServer, hdl)
-	grpc_health_v1.RegisterHealthServer(grpcServer, hdl) 
+	grpc_health_v1.RegisterHealthServer(grpcServer, hdl)
 	reflection.Register(grpcServer)
 
-	log.Printf("%s v%s escuchando en :%s", ServiceName, Version, port)
+	log.Printf("%s v%s escuchando en :%s (metrics: :9102)", ServiceName, Version, port)
 
 	// 5. Manejo de apagado gradual (Graceful Shutdown)
 	sigCh := make(chan os.Signal, 1)
