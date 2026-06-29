@@ -20,6 +20,11 @@ func New(repo *repository.Repository) *Service {
 	return &Service{repo: repo}
 }
 
+// Health checks if the underlying MongoDB is reachable.
+func (s *Service) Health(ctx context.Context) error {
+	return s.repo.Ping(ctx)
+}
+
 // calculateAreaScore applies the scoring logic based on number of judges.
 // Returns 10 - calculated_average.
 func calculateAreaScore(scores []float64, numJudges int) float64 {

@@ -4,6 +4,10 @@ Validaciones que el gateway debe realizar segun especificacion v2:
 - Gimnasta activa antes de enviar puntajes (consulta scoring-service).
 """
 import logging
+import grpc
+import pybreaker
+
+from grpc_clients import _retry_rpc, roster_stub, scoring_stub, BulkheadFullError
 
 log = logging.getLogger("gateway.validators")
 
@@ -18,20 +22,20 @@ class BackendUnavailableError(Exception):
 async def validate_judge_banca(
     judge_rut: str, championship_id: str, expected_banca: int | None = None
 ) -> dict:
-    import grpc
     import roster_pb2
-    from grpc_clients import roster_stub
 
     try:
-        stub, channel = roster_stub()
-        resp = stub.GetJudgeRoleByRut(
-            roster_pb2.GetJudgeRoleByRutRequest(
-                judge_rut=judge_rut,
-                championship_id=championship_id,
+        resp = _retry_rpc(
+            roster_stub,
+            lambda s: s.GetJudgeRoleByRut(
+                roster_pb2.GetJudgeRoleByRutRequest(
+                    judge_rut=judge_rut,
+                    championship_id=championship_id,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "roster",
         )
-        channel.close()
 
         role = resp.rol
         banca = resp.banca
@@ -46,29 +50,30 @@ async def validate_judge_banca(
 
         return {"valid": True, "role": role, "banca": banca, "error": None}
 
+    except BulkheadFullError:
+        raise BackendUnavailableError("roster-service", "bulkhead full")
+    except pybreaker.CircuitBreakerError:
+        raise BackendUnavailableError("roster-service", "circuit open")
     except grpc.RpcError as e:
         log.error("validate_judge_banca gRPC error: %s", e)
-        raise BackendUnavailableError("roster-service", str(e))
-    except Exception as e:
-        log.error("validate_judge_banca connection error: %s", e)
-        raise BackendUnavailableError("roster-service", str(e))
+        raise BackendUnavailableError("roster-service", str(e.code()))
 
 
 async def get_active_gymnast(championship: str, category: str) -> dict | None:
-    import grpc
     import scoring_pb2
-    from grpc_clients import scoring_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.GetGymnastDisplay(
-            scoring_pb2.GetGymnastDisplayRequest(
-                championship=championship,
-                category=category,
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetGymnastDisplay(
+                scoring_pb2.GetGymnastDisplayRequest(
+                    championship=championship,
+                    category=category,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        channel.close()
 
         if resp and resp.gymnast_rut:
             return {
@@ -82,9 +87,12 @@ async def get_active_gymnast(championship: str, category: str) -> dict | None:
             }
         return None
 
+    except BulkheadFullError:
+        log.warning("get_active_gymnast: scoring bulkhead full")
+        return None
+    except pybreaker.CircuitBreakerError:
+        log.warning("get_active_gymnast: scoring circuit open")
+        return None
     except grpc.RpcError as e:
         log.error("get_active_gymnast gRPC error: %s", e)
-        return None
-    except Exception as e:
-        log.error("get_active_gymnast connection error: %s", e)
         return None

@@ -2,6 +2,7 @@
 Results Service — gRPC Client Helpers
 Stubs for scoring-service and roster-service with retry and timeout.
 """
+import os
 import time
 import logging
 
@@ -23,6 +24,17 @@ _RETRYABLE_CODES = {
     grpc.StatusCode.DEADLINE_EXCEEDED,
     grpc.StatusCode.RESOURCE_EXHAUSTED,
 }
+
+
+def _channel_options():
+    """Keepalive options shared by all stubs."""
+    return [
+        ("grpc.keepalive_time_ms", int(os.getenv("GRPC_KEEPALIVE_TIME_MS", "30000"))),
+        ("grpc.keepalive_timeout_ms", int(os.getenv("GRPC_KEEPALIVE_TIMEOUT_MS", "10000"))),
+        ("grpc.keepalive_permit_without_calls", 1),
+        ("grpc.http2.min_time_between_pings_ms", 10000),
+        ("grpc.http2.max_pings_without_data", 0),
+    ]
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -65,13 +77,17 @@ def retry_grpc_call(fn, max_retries=MAX_RETRIES, backoff_base=BACKOFF_BASE):
 
 def scoring_stub():
     """Create a fresh ScoringService stub + channel."""
-    channel = grpc.insecure_channel(f"{SCORING_HOST}:{SCORING_PORT}")
+    channel = grpc.insecure_channel(
+        f"{SCORING_HOST}:{SCORING_PORT}", options=_channel_options()
+    )
     return scoring_pb2_grpc.ScoringServiceStub(channel), channel
 
 
 def roster_stub():
     """Create a fresh RosterService stub + channel."""
-    channel = grpc.insecure_channel(f"{ROSTER_HOST}:{ROSTER_PORT}")
+    channel = grpc.insecure_channel(
+        f"{ROSTER_HOST}:{ROSTER_PORT}", options=_channel_options()
+    )
     return roster_pb2_grpc.RosterServiceStub(channel), channel
 
 

@@ -10,7 +10,7 @@ from database import init_db, ping_db
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    format="%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s",
 )
 
 app = FastAPI(title="User Service", version="1.0.0")
