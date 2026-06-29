@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -43,6 +44,7 @@ func UnaryServerLoggingInterceptor(serviceName string) grpc.UnaryServerIntercept
 			slog.String("grpc_code", code.String()),
 			slog.Float64("duration_seconds", time.Since(start).Seconds()),
 			slog.String("trace_id", traceIDFromContext(ctx)),
+			slog.String("request_id", requestIDFromContext(ctx)),
 		)
 		return resp, err
 	}
@@ -54,4 +56,13 @@ func traceIDFromContext(ctx context.Context) string {
 		return ""
 	}
 	return spanContext.TraceID().String()
+}
+
+func requestIDFromContext(ctx context.Context) string {
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		if ids := md.Get("x-request-id"); len(ids) > 0 {
+			return ids[0]
+		}
+	}
+	return ""
 }

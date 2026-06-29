@@ -34,6 +34,9 @@ _service
 *.swo
 *~
 
+# Archivos temporales de exportación
+tmp_*.xlsx
+
 # OS
 .DS_Store
 Thumbs.db

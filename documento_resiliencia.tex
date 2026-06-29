@@ -1,0 +1,414 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning,fit,backgrounds}
+
+\definecolor{codebg}{rgb}{0.95,0.95,0.95}
+\definecolor{codeframe}{rgb}{0.8,0.8,0.8}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  tabsize=2,
+  language=Python
+}
+
+\title{Documento de Diseño: Capa de Resiliencia\\Gestor de Puntajes Rítmica Chile}
+\author{Camil — Grupo Cartes · Laurie · Medina · Soto · Torres}
+\date{Junio 2026}
+
+\begin{document}
+\maketitle
+
+% ============================================================
+\section{Descripción General del Bloque}
+% ============================================================
+
+\subsection{¿Qué hace la capa de resiliencia?}
+
+La capa de resiliencia es un conjunto de mecanismos transversales que protegen al sistema contra fallos en cascada cuando uno o más microservicios backend dejan de responder o se saturan. Implementa cinco patrones complementarios:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Bulkhead} — Limita el número de requests concurrentes hacia cada backend. Si un servicio se vuelve lento, solo se ocupan sus $N$ slots; los demás backends mantienen toda su capacidad. Previene que un servicio lento agote todos los threads del gateway (principio de \emph{cascading failure} modelado por la Ley de Little).
+    \item \textbf{Circuit Breaker} — Previene que el gateway siga llamando a un servicio caído, devolviendo error inmediato (fail-fast) en lugar de acumular timeouts.
+    \item \textbf{Retry con Exponential Backoff} — Reintenta automáticamente llamadas gRPC que fallan por errores transitorios (\texttt{UNAVAILABLE}, \texttt{DEADLINE\_EXCEEDED}), con espera creciente entre intentos.
+    \item \textbf{gRPC Keepalive} — Configura pings HTTP/2 periódicos en todos los canales gRPC para detectar conexiones TCP muertas en segundos, no en minutos.
+    \item \textbf{Request ID Propagation} — Propaga un identificador único de trazabilidad desde la entrada REST hasta todos los backends, permitiendo correlacionar logs en caso de error.
+\end{enumerate}
+
+\subsection{¿Dónde se ubica en la arquitectura?}
+
+El bloque de resiliencia se despliega en \textbf{dos capas} de la arquitectura del sistema:
+
+\begin{itemize}
+    \item \textbf{Capa Gateway (Python/FastAPI):} Concentra la lógica principal — bulkhead por backend vía \texttt{threading.BoundedSemaphore}, circuit breaker por backend, retry con backoff, inyección de keepalive en canales gRPC salientes, y generación/propagación de Request ID.
+    \item \textbf{Capa Backend (Go y Python):} Los servidores gRPC de roster, scoring, user y results extraen el Request ID del metadata entrante y lo incluyen en sus logs. Los servidores Go y Python configuran políticas de keepalive para no rechazar pings entrantes.
+\end{itemize}
+
+\subsection{¿Qué servicios involucra?}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|l|}
+\hline
+\textbf{Servicio} & \textbf{Lenguaje} & \textbf{Rol en resiliencia} \\
+\hline
+Gateway      & Python & Bulkhead, circuit breaker, retry, keepalive cliente, Request ID \\
+User         & Python & Keepalive servidor, extracción Request ID \\
+Roster       & Go     & Keepalive servidor, extracción Request ID \\
+Scoring      & Go     & Keepalive servidor, health check gRPC, timeout interceptor, extracción Request ID \\
+Results      & Python & Keepalive cliente, health check gRPC estándar \\
+\hline
+\end{tabular}
+\caption{Servicios involucrados y su rol en la capa de resiliencia}
+\end{table}
+
+% ============================================================
+\section{Flujo Completo del Bloque}
+% ============================================================
+
+\subsection{Flujo de una solicitud con resiliencia activa}
+
+La Figura~\ref{fig:flow} describe el camino completo de una solicitud REST, con todos los mecanismos interviniendo en orden: bulkhead $\rightarrow$ circuit breaker $\rightarrow$ retry.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.4cm, auto,
+    block/.style={rectangle, draw, fill=blue!10, text width=4.5cm, text centered, minimum height=0.7cm, font=\small},
+    decision/.style={diamond, draw, fill=yellow!10, text width=2.8cm, text centered, minimum height=0.9cm, font=\small},
+    fail/.style={rectangle, draw, fill=red!10, text width=3.5cm, text centered, font=\small}]
+
+    \node[block] (req) {1. Frontend emite POST /scores con header X-Request-ID (opcional)};
+    \node[block, below of=req] (mw) {2. Middleware RequestID extrae o genera UUID4 $\rightarrow$ ContextVar};
+    \node[block, below of=mw] (bh) {3. Bulkhead: ¿hay slot disponible para ``scoring''? (máx. 10)};
+    \node[decision, below of=bh] (bhcheck) {¿Slot libre?};
+    \node[fail, right of=bhcheck, xshift=3.5cm] (bhfail) {3a. Bulkhead lleno $\rightarrow$ HTTP 503 \\ \texttt{"Scoring service overloaded"}};
+    \node[block, below of=bhcheck, yshift=-0.3cm] (cb) {4. Circuit Breaker: ¿circuito ``scoring'' cerrado?};
+    \node[decision, below of=cb] (cbcheck) {¿Circuito cerrado?};
+    \node[fail, right of=cbcheck, xshift=3.5cm] (cbfail) {4a. Circuito abierto $\rightarrow$ HTTP 503 \\ \texttt{"Scoring service circuit open"}};
+    \node[block, below of=cbcheck, yshift=-0.3cm] (call) {5. Crear canal gRPC con keepalive + intento \#1};
+    \node[decision, below of=call] (ok) {¿Respuesta OK?};
+    \node[block, right of=ok, xshift=3.5cm] (retry) {6. ¿Error retryable + intentos? \\ Backoff: 0.5s, 1.0s $\rightarrow$ reintentar};
+    \node[block, below of=ok, yshift=-0.3cm] (resp) {7. Éxito $\rightarrow$ liberar slot bulkhead \\ $\rightarrow$ circuito registra éxito $\rightarrow$ JSON 200};
+    \node[fail, below of=retry, yshift=3cm] (finalfail) {8. Agotados reintentos $\rightarrow$ liberar slot \\ $\rightarrow$ circuito registra fallo $\rightarrow$ HTTP 503};
+
+    \draw[->] (req) -- (mw);
+    \draw[->] (mw) -- (bh);
+    \draw[->] (bh) -- (bhcheck);
+    \draw[->] (bhcheck) -- node{no} (bhfail);
+    \draw[->] (bhcheck) -- node{sí} (cb);
+    \draw[->] (cb) -- (cbcheck);
+    \draw[->] (cbcheck) -- node{no} (cbfail);
+    \draw[->] (cbcheck) -- node{sí} (call);
+    \draw[->] (call) -- (ok);
+    \draw[->] (ok) -- node{no} (retry);
+    \draw[->] (ok) -- node{sí} (resp);
+    \draw[->] (retry) |- (call);
+    \draw[->] (retry) -- node{agotados} (finalfail);
+\end{tikzpicture}
+\caption{Flujo completo: Bulkhead $\rightarrow$ Circuit Breaker $\rightarrow$ Retry}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Propagación del Request ID entre servicios}
+
+\begin{enumerate}[leftmargin=*]
+    \item El middleware FastAPI (\texttt{middleware.py}) extrae el header \texttt{X-Request-ID} del request HTTP entrante, o genera un UUID4 si no existe. Lo almacena en un \texttt{ContextVar} thread-safe.
+    \item \texttt{\_retry\_rpc()} en \texttt{grpc\_clients.py} obtiene el request ID vía \texttt{get\_request\_id()} y lo inyecta como metadata gRPC \texttt{[("x-request-id", rid)]} en cada llamada a un backend.
+    \item En los backends Go (roster, scoring), el \texttt{UnaryInterceptor} extrae el valor del metadata con \texttt{metadata.FromIncomingContext(ctx)} y lo almacena en el contexto como \texttt{context.WithValue(ctx, contextKey("request\_id"), ids[0])}.
+    \item En los backends Python (user), \texttt{\_extract\_request\_id(context)} itera sobre \texttt{context.invocation\_metadata()} y guarda el valor en un \texttt{ContextVar} local al handler.
+    \item Cada entrada de log en todos los servicios incluye el campo \texttt{[request\_id]} gracias a un \texttt{logging.Filter} que lo inyecta en el registro.
+\end{enumerate}
+
+% ============================================================
+\section{Decisiones Técnicas Clave}
+% ============================================================
+
+\subsection{Decisión 1: Bulkhead + Circuit Breaker acoplados vs. separados}
+
+\subsubsection{Problema}
+
+El curso de Sistemas Distribuidos y Escalables (Semana 8, págs. 27--29) establece que el circuit breaker \textbf{sin bulkhead} no es suficiente. La Ley de Little ($L = \lambda \cdot W$) demuestra que si un downstream responde lento (ej. 8 segundos), los threads del caller se agotan aunque el circuit breaker esté cerrado. Sin bulkhead, un servicio \emph{lento} (no caído) puede colapsar todo el gateway, porque el circuit breaker solo se abre ante fallos, no ante lentitud.
+
+\subsubsection{Alternativas consideradas}
+
+\textbf{Opción A — Circuit Breaker sin Bulkhead:} Solo el circuit breaker por backend. Si scoring-service está lento (responde en 8s en vez de 200ms), cada request ocupa un thread del gateway durante 8 segundos. Con 50 requests, los 50 threads del pool se saturan y el gateway deja de responder para \emph{todos} los backends, incluso los sanos. El circuit breaker no se abre porque el servicio técnicamente responde.
+
+\textbf{Opción B — Bulkhead + Circuit Breaker acoplados (elegida):} Cada backend tiene su propio \texttt{BoundedSemaphore} de $N$ slots (default: 10). Antes de llamar al backend, se adquiere un slot. Si no hay slots disponibles, se devuelve HTTP 503 inmediato sin crear canal gRPC. Cuando la llamada termina (éxito o fallo), el slot se libera en un bloque \texttt{finally}.
+
+\subsubsection{Razonamiento}
+
+La Opción B es la correcta para este sistema porque:
+
+\begin{itemize}
+    \item Un servicio \textbf{lento} es más peligroso que uno \textbf{caído}. El caído falla rápido (timeout de 5s y el circuit breaker se abre). El lento ocupa threads durante todo el timeout sin disparar el circuit breaker.
+    \item Con 10 slots por backend, el scoring-service puede tener máximo 10 requests en vuelo. Si las 10 están esperando, el request 11 recibe HTTP 503 en microsegundos sin tocar la red. Los otros 40 threads del gateway siguen disponibles para user, roster y results.
+    \item La implementación con \texttt{threading.BoundedSemaphore} es lock-free en el camino feliz (solo un \texttt{acquire(blocking=False)} atómico) y no requiere infraestructura externa.
+\end{itemize}
+
+\subsubsection{Implementación}
+
+\begin{lstlisting}[language=Python, caption=Bulkhead + Circuit Breaker en circuit\_breaker.py]
+class _BackendGuard:
+    def __init__(self, name: str):
+        self.circuit = pybreaker.CircuitBreaker(
+            fail_max=5, reset_timeout=30, name=name)
+        self.semaphore = threading.BoundedSemaphore(10)  # bulkhead
+
+    def try_acquire(self) -> bool:
+        return self.semaphore.acquire(blocking=False)
+
+    def release(self):
+        try:
+            self.semaphore.release()
+        except ValueError:
+            pass
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, caption=Flujo en \_retry\_rpc: bulkhead primero]
+def _retry_rpc(stub_fn, rpc_fn, service_name, max_retries=2):
+    guard = get_guard(service_name)
+    # 1. BULKHEAD: adquirir slot
+    if not guard.try_acquire():
+        raise BulkheadFullError(service_name, 10)
+    try:
+        # 2. CIRCUIT BREAKER + RETRY (dentro del slot)
+        for attempt in range(max_retries + 1):
+            stub, channel = stub_fn()
+            result = guard.circuit.call(lambda: rpc_fn(stub))
+            channel.close()
+            return result
+    finally:
+        guard.release()  # 3. Liberar slot siempre
+\end{lstlisting}
+
+\subsection{Decisión 2: Circuit Breaker por backend vs. Circuit Breaker global}
+
+\subsubsection{Problema}
+
+El gateway orchestra llamadas a 4 backends (user, roster, scoring, results). Si scoring-service falla, las solicitudes que dependen de él (\texttt{/scores/*}, \texttt{/display/gymnast}) deberían fallar rápido, pero las solicitudes que solo dependen de roster (\texttt{/judges}, \texttt{/gymnasts}) deberían seguir funcionando normalmente.
+
+\subsubsection{Alternativa descartada}
+
+\textbf{Circuito global único:} Un solo circuito para todo el gateway. Si cualquier backend falla, el circuito se abre y \emph{todas} las solicitudes reciben HTTP 503, incluso las que dependen de backends sanos. Se descartó porque viola el principio de \textbf{bulkhead} (compartimentación de fallos): un problema en un backend no debería derribar funcionalidad no relacionada. En un torneo de gimnasia en vivo, donde el administrador necesita ver el panel de control aunque un servicio esté degradado, la degradación parcial es un requisito operativo.
+
+\subsubsection{Solución elegida}
+
+Un circuito independiente por cada servicio backend. Si scoring-service falla, solo se abre el circuito \texttt{"scoring"}; los circuitos \texttt{"roster"}, \texttt{"user"} y \texttt{"results"} permanecen cerrados. La implementación con \texttt{pybreaker} crea circuitos con nombre de forma lazy: \texttt{get\_guard("scoring")} crea el guard (circuito + semáforo) la primera vez y lo reutiliza.
+
+\subsection{Configuración}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|l|}
+\hline
+\textbf{Parámetro} & \textbf{Valor} & \textbf{Fundamento} \\
+\hline
+\texttt{CB\_FAIL\_MAX} & 5 & Fowler recomienda umbrales bajos (3--5) para detectar fallos rápido \\
+\texttt{CB\_TIMEOUT} & 30s & Suficiente para reiniciar un contenedor Docker (10--20s) + margen \\
+\texttt{BULKHEAD\_MAX\_CONCURRENT} & 10 & 50 conexiones totales ÷ 4 backends $\approx$ 12. Se usa 10 con holgura \\
+\texttt{GRPC\_MAX\_RETRIES} & 2 & 3 intentos totales. Backoff: 0.5s, 1.0s \\
+\texttt{GRPC\_TIMEOUT} & 5s & Debajo del umbral de percepción del polling (1--2s), pero suficiente para requests normales \\
+\texttt{GRPC\_KEEPALIVE\_TIME\_MS} & 30000 & Ping cada 30s para no saturar la red interna \\
+\hline
+\end{tabular}
+\caption{Configuración de resiliencia y su fundamento}
+\end{table}
+
+% ============================================================
+\section{Comportamiento ante Fallos}
+% ============================================================
+
+\subsection{Escenario 1: Un servicio backend deja de responder}
+
+\textbf{Ejemplo:} scoring-service sufre un crash durante una competencia activa.
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Intento 1:} El gateway adquiere slot del bulkhead de scoring (hay 10 disponibles, ok). Crea canal gRPC con keepalive. La conexión TCP se establece pero el servidor no responde. Tras 5s, gRPC lanza \texttt{DEADLINE\_EXCEEDED}.
+    \item \textbf{Retry 1:} \texttt{\_retry\_rpc} detecta que \texttt{DEADLINE\_EXCEEDED} es retryable. Espera 0.5s y reintenta (mismo slot bulkhead). Mismo resultado.
+    \item \textbf{Retry 2:} Espera 1.0s y reintenta. Mismo resultado. Se agotan los 3 intentos.
+    \item \textbf{Registro:} \texttt{pybreaker} registra un fallo en el circuito \texttt{"scoring"}. El slot bulkhead se libera en el \texttt{finally}.
+    \item \textbf{Solicitudes 2--5:} El mismo ciclo se repite. Cada solicitud agota sus 3 intentos y registra un fallo.
+    \item \textbf{Apertura del circuito:} Tras el 5º fallo consecutivo, el circuito \texttt{"scoring"} pasa a \texttt{OPEN}.
+    \item \textbf{Solicitudes subsiguientes:} El gateway adquiere slot bulkhead, pero \texttt{cb.call()} lanza \texttt{CircuitBreakerError} sin intentar conexión. Se libera el slot. El endpoint responde HTTP 503 \texttt{"Scoring service circuit open"} en $<1$ms.
+    \item \textbf{Transición a half-open (tras 30s):} El circuito pasa a \texttt{HALF\_OPEN}. La primera solicitud actúa como sonda. Si OK $\rightarrow$ \texttt{CLOSED}. Si falla $\rightarrow$ \texttt{OPEN} otros 30s.
+\end{enumerate}
+
+\subsection{Escenario 2: Servicio lento (no caído) — Bulkhead en acción}
+
+\textbf{Ejemplo:} scoring-service no está caído, pero una operación MongoDB está tomando 8 segundos en vez de 200ms (índice faltante, contención de locks).
+
+\begin{enumerate}[leftmargin=*]
+    \item Las primeras 10 requests adquieren cada una un slot del bulkhead de scoring y quedan esperando la respuesta de MongoDB (8s cada una).
+    \item \textbf{Request 11:} Intenta adquirir slot. \texttt{BoundedSemaphore.acquire(blocking=False)} retorna \texttt{False}. Se lanza \texttt{BulkheadFullError}. El gateway responde HTTP 503 \texttt{"Scoring service overloaded"} \textbf{sin crear canal gRPC, sin consumir memoria, sin tocar la red}.
+    \item Mientras tanto, requests a \texttt{/judges} (roster) y \texttt{/users} (user) siguen funcionando normalmente: los bulkheads de roster y user tienen slots libres.
+    \item Cuando las 10 requests lentas terminan (o hacen timeout a los 5s), liberan sus slots. Las requests rechazadas pueden reintentarse.
+\end{enumerate}
+
+\textbf{Sin bulkhead:} Las 50 requests entrantes habrían creado 50 threads esperando 5--8 segundos cada uno. El pool del gateway se habría agotado completamente. Nadie podría hacer login, ver jueces, ni publicar resultados. \textbf{Cascading failure total.}
+
+\subsection{Escenario 3: Servicio se recupera durante los reintentos}
+
+El gateway está reintentando una llamada a scoring-service (intento 1 falló con \texttt{UNAVAILABLE}). Durante el backoff de 0.5s, el contenedor de scoring termina de reiniciarse. El intento 2 (retry 1) conecta exitosamente. El circuito registra un éxito. La respuesta se devuelve normalmente. El frontend nunca percibe el error.
+
+\subsection{Escenario 4: Conexión TCP muerta (keepalive)}
+
+Sin keepalive, gRPC espera al timeout TCP del SO ($\sim$15 minutos). Con keepalive (\texttt{keepalive\_time\_ms=30000}, \texttt{keepalive\_timeout\_ms=10000}), el gateway detecta la conexión rota en $\sim$40 segundos. La siguiente llamada obtiene \texttt{UNAVAILABLE}, activando retry + circuit breaker.
+
+\subsection{Escenario 5: Múltiples backends fallan simultáneamente}
+
+Si roster y scoring fallan al mismo tiempo (problema de red compartido), ambos circuitos se abren independientemente. \texttt{GET /status} refleja:
+
+\begin{lstlisting}[language=Python]
+"circuit_breakers": {
+    "roster":  {"circuit_state": "open", "fail_count": 5,
+                "bulkhead_available": 10, "bulkhead_max": 10},
+    "scoring": {"circuit_state": "open", "fail_count": 5,
+                "bulkhead_available": 10, "bulkhead_max": 10},
+    "user":    {"circuit_state": "closed", "fail_count": 0,
+                "bulkhead_available": 10, "bulkhead_max": 10},
+    "results": {"circuit_state": "closed", "fail_count": 0,
+                "bulkhead_available": 10, "bulkhead_max": 10}
+}
+\end{lstlisting}
+
+% ============================================================
+\section{Trade-offs y Limitaciones}
+% ============================================================
+
+\subsection{Limitación 1: El timeout del circuit breaker es un valor fijo (30s)}
+
+Si el backend se recupera en 5s, el gateway igual espera 30s para el half-open. Se acepta porque un reinicio típico de contenedor Docker toma 10--20s, y un timeout más corto generaría más intentos fallidos durante una caída real. Los 30s son configurables por \texttt{CB\_TIMEOUT}.
+
+\subsection{Limitación 2: El bulkhead usa slots fijos (10) sin priorización}
+
+Los 10 slots del bulkhead se asignan por orden de llegada. No hay distinción entre requests de un administrador (críticas) y requests de polling del frontend (frecuentes pero menos críticas). Durante una saturación del bulkhead, un administrador que intenta publicar resultados compite en igualdad de condiciones con el polling automático.
+
+\textbf{Por qué se aceptó:} Implementar priorización requeriría colas separadas por rol de usuario, añadiendo complejidad al gateway. Dado que el sistema tiene $\sim$50 usuarios concurrentes (jueces + administrador + público) y el polling es cada 1--2 segundos, 10 slots son suficientes para que el administrador encuentre un slot libre en el peor caso (9 slots de polling + 1 para el admin). Si en el futuro este límite se vuelve un problema, \texttt{BULKHEAD\_MAX\_CONCURRENT} se puede aumentar por variable de entorno sin cambios de código.
+
+\subsection{Limitación 3: El retry no es idempotente por diseño}
+
+En \texttt{POST /scores/submit-all}, se llaman hasta 10 operaciones \texttt{StoreScore} secuenciales. Si la llamada 7 falla con \texttt{UNAVAILABLE}, las 6 anteriores ya se escribieron en MongoDB. Reintentar la 7 podría duplicar un puntaje en el array A[] o E[] (que usan \texttt{\$push}). Se acepta porque: (a) la probabilidad es baja, (b) el impacto es detectable y corregible por el administrador con \texttt{POST /scores/update}, (c) implementar SAGA con transacciones de compensación triplicaría la complejidad del código del gateway.
+
+\subsection{Limitación 4: Request ID no se propaga entre backends}
+
+Cuando results-service consulta scoring-service y roster-service, el Request ID original del gateway no se reenvía. Implementar propagación transitiva completa requeriría modificar el \texttt{grpc\_clients.py} del results-service. Dado que el alcance actual es gateway$\rightarrow$backend, y que results ya tiene su propia capa de retry, se difiere esta mejora.
+
+\subsection{Limitación 5: Sin métricas Prometheus nativas}
+
+El estado de los circuit breakers y bulkheads se expone en el endpoint \texttt{GET /status} como JSON, pero no en formato Prometheus. Para un entorno de producción con Google Cloud Monitoring, sería necesario exponer un endpoint \texttt{/metrics} con el estado de cada circuito. Se acepta porque en la etapa actual del proyecto (previa al despliegue en GCP), el endpoint \texttt{/status} es suficiente para debugging y verificación manual.
+
+% ============================================================
+\section{Casos de Borde}
+% ============================================================
+
+\subsection{Bulkhead lleno + posterior apertura de circuito}
+
+Si los 10 slots del bulkhead están ocupados esperando a un servicio lento, y esos requests eventualmente hacen timeout (5s), cada uno registra un fallo en el circuit breaker. Tras 5 fallos, el circuito se abre. Las siguientes requests: (1) fallan en el bulkhead si está lleno, o (2) fallan en el circuit breaker si está abierto pero hay slot. En ambos casos, el frontend recibe HTTP 503.
+
+\subsection{Circuito half-open con bulkhead lleno}
+
+Si el circuito pasa a half-open justo cuando los 10 slots del bulkhead están ocupados (por requests de otros backends o por polling), la probe request debe esperar a que se libere un slot. Con \texttt{acquire(blocking=False)}, la probe falla inmediatamente con \texttt{BulkheadFullError} y el circuito \emph{no} se prueba. Esto es conservador: preferimos no probar el circuito a arriesgarnos a bloquear la probe.
+
+\subsection{Compatibilidad con lambdas que no aceptan metadata}
+
+En \texttt{\_retry\_rpc()}, la inyección de metadata usa \texttt{try/except TypeError}: si una ruta legacy pasa un lambda que no acepta \texttt{metadata=}, se captura la excepción y se llama sin metadata. Esto garantiza compatibilidad hacia atrás.
+
+\subsection{Health check gRPC sin MongoDB disponible}
+
+El health check de scoring (\texttt{grpc\_health\_v1.Check}) hace ping a MongoDB. Si MongoDB está caído pero el proceso gRPC sigue corriendo, \texttt{Check} devuelve \texttt{NOT\_SERVING}. Docker Compose puede usar esto para reiniciar el contenedor.
+
+\subsection{Timeout interceptor en servidor Go}
+
+El servidor gRPC de scoring ahora impone un timeout de 5s por request. Si una operación MongoDB se cuelga, el contexto se cancela a los 5s y se libera la goroutine, evitando fugas de recursos.
+
+% ============================================================
+\section{Coherencia Documento-Código}
+% ============================================================
+
+La Tabla~\ref{tab:coherence} mapea cada concepto con su ubicación exacta en el código.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Concepto en el documento} & \textbf{Ubicación en el código} \\
+\hline
+Bulkhead + Circuit Breaker acoplados & \texttt{gateway/circuit\_breaker.py} clase \texttt{\_BackendGuard} \\
+Bulkhead adquisición/liberación      & \texttt{gateway/grpc\_clients.py} \texttt{\_retry\_rpc()} líneas 20--25, 100 \\
+Circuit Breaker por backend          & \texttt{gateway/circuit\_breaker.py} \texttt{get\_guard()} \\
+Retry con exponential backoff        & \texttt{gateway/grpc\_clients.py} \texttt{\_retry\_rpc()} líneas 27--98 \\
+Keepalive en canales gRPC            & \texttt{gateway/grpc\_clients.py} \texttt{\_create\_channel()} líneas 42--51 \\
+Keepalive en servidores Go           & \texttt{roster/main.go} líneas 74--82, \texttt{scoring/cmd/server/main.go} líneas 56--64 \\
+Keepalive en servidor user           & \texttt{user/grpc\_server.py} función \texttt{serve()} \\
+Request ID middleware                & \texttt{gateway/middleware.py} clase \texttt{RequestIDMiddleware} \\
+Request ID en logs Python            & \texttt{gateway/middleware.py} clase \texttt{RequestIDFilter} \\
+Request ID en logs Go                & \texttt{roster/main.go} líneas 83--89, \texttt{scoring/cmd/server/main.go} líneas 65--71 \\
+Health check gRPC scoring            & \texttt{scoring/internal/handler/handler.go} método \texttt{Check()} \\
+Health check gRPC results            & \texttt{results/handler.py} clase \texttt{HealthServicer} \\
+Timeout interceptor scoring          & \texttt{scoring/cmd/server/main.go} líneas 65--69 \\
+Docker healthchecks                  & \texttt{docker-compose.yml} roster-service, results-service \\
+Rutas con bulkhead + CB + retry      & \texttt{gateway/routes/*.py} (7 archivos, 28 endpoints) \\
+Validadores con bulkhead + retry     & \texttt{gateway/validators.py} \\
+\hline
+\end{tabular}
+\caption{Coherencia entre el documento y el código implementado}
+\label{tab:coherence}
+\end{table}
+
+Todos los valores mencionados en el documento (5 fallos para abrir circuito, 30s de timeout, 10 slots de bulkhead, 0.5s de backoff base, 2 reintentos máximos, 5s de timeout gRPC, 30s de keepalive) coinciden exactamente con los defaults en el código y son configurables por variable de entorno.
+
+% ============================================================
+\section{Verificación}
+% ============================================================
+
+\subsection{Prueba de degradación parcial con bulkhead}
+
+\begin{enumerate}[leftmargin=*]
+    \item Con todos los servicios corriendo, verificar \texttt{GET /status}: todos los circuitos \texttt{"closed"}, bulkheads con 10 slots disponibles.
+    \item Detener scoring-service: \texttt{docker compose stop scoring-service}.
+    \item Ejecutar 5 solicitudes a \texttt{POST /scores}. Cada una ocupa y libera un slot del bulkhead. Las 5 responden HTTP 503 tras agotar reintentos.
+    \item La 6ª solicitud a \texttt{POST /scores} responde HTTP 503 con \texttt{"Scoring service circuit open"}.
+    \item Simultáneamente, \texttt{GET /judges?championship\_id=X} responde HTTP 200 (circuito y bulkhead de roster intactos).
+    \item Verificar \texttt{GET /status}: scoring con \texttt{circuit\_state: "open", fail\_count: 5}, demás \texttt{"closed"}.
+    \item Reiniciar scoring-service. Esperar 30s. La siguiente solicitud a \texttt{POST /scores} responde HTTP 200.
+\end{enumerate}
+
+\subsection{Prueba de bulkhead bajo carga}
+
+\begin{enumerate}[leftmargin=*]
+    \item Simular scoring-service lento (sleep 8s antes de responder).
+    \item Lanzar 15 requests concurrentes a \texttt{POST /scores}.
+    \item Las primeras 10 ocupan slots del bulkhead. Las siguientes 5 reciben HTTP 503 \texttt{"Scoring service overloaded"} inmediatamente.
+    \item Verificar que durante la saturación, \texttt{GET /judges} responde normalmente (HTTP 200).
+    \item En logs del gateway aparecen entradas: \texttt{"scoring: bulkhead full (10/10) -- failing fast"}.
+\end{enumerate}
+
+\subsection{Prueba de trazabilidad}
+
+\begin{enumerate}[leftmargin=*]
+    \item Enviar \texttt{GET /judges} con header \texttt{X-Request-ID: test-trace-001}.
+    \item Verificar en logs del gateway y roster-service que el request ID aparece en todas las líneas.
+\end{enumerate}
+
+\subsection{Prueba de keepalive}
+
+\begin{enumerate}[leftmargin=*]
+    \item Insertar regla de firewall que dropee tráfico entre gateway y roster-service sin enviar RST.
+    \item Verificar que el gateway detecta la conexión rota en $\sim$40s (30s ping + 10s timeout).
+    \item Restaurar conectividad. Verificar que el circuito se recupera tras half-open.
+\end{enumerate}
+
+\end{document}

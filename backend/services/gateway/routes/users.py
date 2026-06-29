@@ -5,7 +5,10 @@ Especificacion v2: getAllUsers, uploadUserExcel.
 import logging
 import io
 import grpc
+import pybreaker
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File
+
+from grpc_clients import _retry_rpc, user_stub, roster_stub, BulkheadFullError
 
 log = logging.getLogger("gateway.routes.users")
 router = APIRouter()
@@ -14,12 +17,13 @@ router = APIRouter()
 @router.get("/users")
 async def list_users():
     import user_pb2
-    from grpc_clients import user_stub
 
     try:
-        stub, channel = user_stub()
-        resp = stub.ListUsers(user_pb2.ListUsersRequest(), timeout=5)
-        channel.close()
+        resp = _retry_rpc(
+            user_stub,
+            lambda s: s.ListUsers(user_pb2.ListUsersRequest(), timeout=5),
+            "user",
+        )
         return {
             "users": [
                 {
@@ -32,33 +36,36 @@ async def list_users():
                 for u in resp.users
             ]
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="User service circuit open")
     except grpc.RpcError as e:
         log.error("list_users failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"User service error: {e}")
-    except Exception as e:
-        log.error("list_users failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail="User service unavailable")
+        raise HTTPException(status_code=503, detail=f"User service error: {e.code()}")
 
 
 @router.post("/users/deactivate-all")
 async def deactivate_all_users():
     import user_pb2
-    from grpc_clients import user_stub
 
     try:
-        stub, channel = user_stub()
-        resp = stub.DeactivateAllUsers(
-            user_pb2.DeactivateAllUsersRequest(),
-            timeout=5,
+        resp = _retry_rpc(
+            user_stub,
+            lambda s: s.DeactivateAllUsers(
+                user_pb2.DeactivateAllUsersRequest(),
+                timeout=5,
+            ),
+            "user",
         )
-        channel.close()
         return {"ok": resp.success, "affected": resp.affected}
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="User service circuit open")
     except grpc.RpcError as e:
         log.error("deactivate_all_users failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"User service error: {e}")
-    except Exception as e:
-        log.error("deactivate_all_users failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail="User service unavailable")
+        raise HTTPException(status_code=503, detail=f"User service error: {e.code()}")
 
 
 @router.post("/upload/users")
@@ -68,7 +75,6 @@ async def upload_user_excel(
 ):
     import user_pb2
     import roster_pb2
-    from grpc_clients import user_stub, roster_stub
 
     if not file.filename or not file.filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Debe subir un archivo Excel (.xlsx)")
@@ -94,30 +100,37 @@ async def upload_user_excel(
 
                 banca = int(banca_str) if banca_str.isdigit() else 0
 
-                stub_u, ch_u = user_stub()
-                reg_resp = stub_u.RegisterUser(
-                    user_pb2.RegisterUserRequest(rut=rut, nombre=nombre, brevet=brevet),
-                    timeout=5,
-                )
-                ch_u.close()
-
-                stub_r, ch_r = roster_stub()
-                stub_r.CreateJudge(
-                    roster_pb2.CreateJudgeRequest(
-                        rut=rut, rol=rol, banca=banca, championship_id=championship_id
+                _retry_rpc(
+                    user_stub,
+                    lambda s: s.RegisterUser(
+                        user_pb2.RegisterUserRequest(rut=rut, nombre=nombre, brevet=brevet),
+                        timeout=5,
                     ),
-                    timeout=5,
+                    "user",
                 )
-                ch_r.close()
+
+                _retry_rpc(
+                    roster_stub,
+                    lambda s: s.CreateJudge(
+                        roster_pb2.CreateJudgeRequest(
+                            rut=rut, rol=rol, banca=banca, championship_id=championship_id
+                        ),
+                        timeout=5,
+                    ),
+                    "roster",
+                )
 
                 inserted += 1
             except Exception as e:
                 errors.append(f"fila {row_idx}: {e}")
 
         return {"ok": len(errors) == 0, "inserted": inserted, "errors": errors}
+    except pybreaker.CircuitBreakerError as e:
+        log.error("upload_user_excel circuit open: %s", e)
+        raise HTTPException(status_code=503, detail=f"Service circuit open: {e}")
     except grpc.RpcError as e:
         log.error("upload_user_excel failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Service error: {e.code()}")
     except Exception as e:
         log.error("upload_user_excel failed: %s", e)
         raise HTTPException(status_code=500, detail=str(e))

@@ -9,7 +9,7 @@ import os
 import requests
 import openpyxl
 
-BASE = "http://localhost:8000"
+BASE = os.getenv("E2E_BASE_URL", "http://localhost:8000").rstrip("/")
 CHAMPIONSHIP = "test_zona_norte_2026"
 CATEGORY = "PEQUE_ML1"
 BANCA = 1
@@ -68,7 +68,7 @@ ws.title = "Roster"
 ws.append(["rut", "name", "club", "category", "order"])
 for row in roster_data:
     ws.append(list(row))
-roster_path = "/tmp/roster.xlsx"
+roster_path = "tmp_roster.xlsx"
 wb.save(roster_path)
 log_step(1, "Create roster Excel file", True,
          {"file": roster_path, "gymnasts": len(roster_data)})
@@ -109,7 +109,7 @@ ws2.title = "Judges"
 ws2.append(["rut", "nombre", "brevet", "rol", "banca"])
 for row in judges_data:
     ws2.append(list(row))
-judges_path = "/tmp/judges.xlsx"
+judges_path = "tmp_judges.xlsx"
 wb2.save(judges_path)
 log_step(3, "Create judges Excel file", True,
          {"file": judges_path, "judges": len(judges_data)})
@@ -353,7 +353,7 @@ resp_export = requests.get(
     f"{BASE}/results/export",
     params={"championship": CHAMPIONSHIP, "scope": "championship", "format": "xlsx"},
 )
-export_path = "/tmp/report.xlsx"
+export_path = "tmp_report.xlsx"
 with open(export_path, "wb") as f:
     f.write(resp_export.content)
 file_size = os.path.getsize(export_path)

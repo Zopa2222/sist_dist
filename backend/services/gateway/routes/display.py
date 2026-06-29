@@ -3,7 +3,10 @@ Gymnast display endpoints — gestion de gimnasta en pantalla.
 """
 import logging
 import grpc
+import pybreaker
 from fastapi import APIRouter, HTTPException, Query
+
+from grpc_clients import _retry_rpc, scoring_stub, roster_stub, BulkheadFullError
 
 log = logging.getLogger("gateway.routes.display")
 router = APIRouter()
@@ -15,31 +18,34 @@ async def get_gymnast_display(
 ):
     import scoring_pb2
     import roster_pb2
-    from grpc_clients import scoring_stub, roster_stub
 
     try:
-        stub_s, ch_s = scoring_stub()
-        resp = stub_s.GetGymnastDisplay(
-            scoring_pb2.GetGymnastDisplayRequest(
-                championship=championship, category=category
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetGymnastDisplay(
+                scoring_pb2.GetGymnastDisplayRequest(
+                    championship=championship, category=category
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        ch_s.close()
 
         # Fetch name/club from roster since scoring no longer stores them
         name = ""
         club = ""
         if resp.gymnast_rut:
             try:
-                stub_r, ch_r = roster_stub()
-                gym_resp = stub_r.GetGymnastsByCategory(
-                    roster_pb2.GetGymnastsByCategoryRequest(
-                        championship_id=championship, category=category
+                gym_resp = _retry_rpc(
+                    roster_stub,
+                    lambda s: s.GetGymnastsByCategory(
+                        roster_pb2.GetGymnastsByCategoryRequest(
+                            championship_id=championship, category=category
+                        ),
+                        timeout=5,
                     ),
-                    timeout=5,
+                    "roster",
                 )
-                ch_r.close()
                 for g in gym_resp.gymnasts:
                     if g.gymnast_rut == resp.gymnast_rut:
                         name = g.gymnast_name
@@ -59,12 +65,13 @@ async def get_gymnast_display(
             "descuento": resp.desc,
             "total": resp.total,
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Service circuit open")
     except grpc.RpcError as e:
         log.error("get_gymnast_display failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("get_gymnast_display failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Service error: {e.code()}")
 
 
 @router.post("/display/gymnast")
@@ -74,23 +81,25 @@ async def set_gymnast_display(
     gymnast_rut: str = Query(...),
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.SetGymnastDisplay(
-            scoring_pb2.SetGymnastDisplayRequest(
-                championship=championship,
-                category=category,
-                gymnast_rut=gymnast_rut,
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.SetGymnastDisplay(
+                scoring_pb2.SetGymnastDisplayRequest(
+                    championship=championship,
+                    category=category,
+                    gymnast_rut=gymnast_rut,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        channel.close()
         return {"ok": resp.ok}
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Scoring service circuit open")
     except grpc.RpcError as e:
         log.error("set_gymnast_display failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("set_gymnast_display failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Scoring service error: {e.code()}")

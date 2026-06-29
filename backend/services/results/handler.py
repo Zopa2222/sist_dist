@@ -7,6 +7,8 @@ import logging
 from datetime import datetime
 
 import grpc
+from grpc_health.v1 import health_pb2
+from grpc_health.v1 import health_pb2_grpc
 
 from pb import results_pb2
 from pb import results_pb2_grpc
@@ -316,3 +318,17 @@ class ResultsServiceServicer(results_pb2_grpc.ResultsServiceServicer):
             context.set_code(grpc.StatusCode.INTERNAL)
             context.set_details(str(e))
             return results_pb2.ExportReportResponse()
+
+
+class HealthServicer(health_pb2_grpc.HealthServicer):
+    """Standard gRPC health check servicer (compatible with grpc-health-probe)."""
+
+    def Check(self, request, context):
+        return health_pb2.HealthCheckResponse(
+            status=health_pb2.HealthCheckResponse.SERVING
+        )
+
+    def Watch(self, request, context):
+        yield health_pb2.HealthCheckResponse(
+            status=health_pb2.HealthCheckResponse.SERVING
+        )

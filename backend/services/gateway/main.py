@@ -11,6 +11,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import make_asgi_app
 
+from middleware import RequestIDMiddleware, RequestIDFilter
+
 load_dotenv()
 
 _PB_DIR = os.path.join(os.path.dirname(__file__), "pb")
@@ -19,21 +21,26 @@ if _PB_DIR not in sys.path:
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    format="%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s",
 )
+
 log = logging.getLogger("gateway")
 
 # Observabilidad: tracing distribuido + logging estructurado con trace_id.
 from tracing import init_tracing, instrument_fastapi, setup_logging
 
 setup_logging()
+for handler in logging.root.handlers:
+    handler.addFilter(RequestIDFilter())
 init_tracing(instrument_grpc_server=True)
 
 app = FastAPI(title="Gateway Service - Ritmica Chile", version="2.0.0")
 instrument_fastapi(app)
 
 from metrics import MetricsMiddleware
+
 app.add_middleware(MetricsMiddleware)
+app.add_middleware(RequestIDMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

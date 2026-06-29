@@ -11,7 +11,7 @@ from database import init_db, ping_db
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    format="%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s",
 )
 
 # Observabilidad: tracing distribuido + logging estructurado con trace_id.

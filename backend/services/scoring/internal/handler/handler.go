@@ -2,16 +2,20 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"log"
 
 	pb "scoring-service/pb"
 	"scoring-service/internal/model"
 	"scoring-service/internal/service"
+
+	"google.golang.org/grpc/health/grpc_health_v1"
 )
 
-// Handler implements the gRPC ScoringServiceServer interface.
+// Handler implements the gRPC ScoringServiceServer and HealthServer interfaces.
 type Handler struct {
 	pb.UnimplementedScoringServiceServer
+	grpc_health_v1.UnimplementedHealthServer
 	svc *service.Service
 }
 
@@ -56,6 +60,10 @@ func (h *Handler) StoreScore(ctx context.Context, req *pb.StoreScoreRequest) (*p
 		log.Printf("[HANDLER] Error storing score: %v", err)
 		return &pb.StoreScoreResponse{Ok: false}, err
 	}
+	if score == nil {
+		log.Printf("[HANDLER] StoreScore returned nil score without error")
+		return &pb.StoreScoreResponse{Ok: false}, fmt.Errorf("internal error: nil score")
+	}
 
 	return &pb.StoreScoreResponse{
 		Ok: true,
@@ -78,6 +86,10 @@ func (h *Handler) UpdateScore(ctx context.Context, req *pb.UpdateScoreRequest) (
 	if err != nil {
 		log.Printf("[HANDLER] Error updating score: %v", err)
 		return &pb.UpdateScoreResponse{Ok: false}, err
+	}
+	if score == nil {
+		log.Printf("[HANDLER] UpdateScore returned nil score without error")
+		return &pb.UpdateScoreResponse{Ok: false}, fmt.Errorf("internal error: nil score")
 	}
 
 	return &pb.UpdateScoreResponse{
@@ -208,4 +220,23 @@ func (h *Handler) GetCategoryRanking(ctx context.Context, req *pb.GetCategoryRan
 	}
 
 	return &pb.GetCategoryRankingResponse{Ranking: ranking}, nil
+}
+
+// Check implements grpc_health_v1.HealthServer.
+func (h *Handler) Check(ctx context.Context, req *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {
+	log.Printf("[HEALTH] Check requested (service=%s)", req.Service)
+	if err := h.svc.Health(ctx); err != nil {
+		log.Printf("[HEALTH] MongoDB ping failed: %v", err)
+		return &grpc_health_v1.HealthCheckResponse{
+			Status: grpc_health_v1.HealthCheckResponse_NOT_SERVING,
+		}, nil
+	}
+	return &grpc_health_v1.HealthCheckResponse{
+		Status: grpc_health_v1.HealthCheckResponse_SERVING,
+	}, nil
+}
+
+// Watch implements grpc_health_v1.HealthServer (no-op: health state is static per request).
+func (h *Handler) Watch(req *grpc_health_v1.HealthCheckRequest, stream grpc_health_v1.Health_WatchServer) error {
+	return nil
 }

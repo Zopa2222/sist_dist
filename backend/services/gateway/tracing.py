@@ -42,6 +42,8 @@ class _JsonTraceFormatter(logging.Formatter):
             "message": record.getMessage(),
             "trace_id": trace_id,
         }
+        if hasattr(record, "request_id"):
+            payload["request_id"] = record.request_id
         for field in (
             "http_method",
             "http_path",

@@ -3,6 +3,7 @@ import os
 import sys
 import time
 from concurrent import futures
+from contextvars import ContextVar
 
 import grpc
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +21,28 @@ if _PB_DIR not in sys.path:
 import user_pb2
 import user_pb2_grpc
 
+_log_request_id: ContextVar[str] = ContextVar("request_id", default="")
+
+
+def _extract_request_id(context):
+    """Read x-request-id from gRPC metadata, fallback to unknown."""
+    for key, value in context.invocation_metadata():
+        if key == "x-request-id":
+            return value
+    return "unknown"
+
+
+class RequestIDFilter(logging.Filter):
+    def filter(self, record):
+        rid = _log_request_id.get()
+        record.request_id = rid if rid else "unknown"
+        return True
+
+
+# Register the filter early so bootstrap logs also get request_id
+for handler in logging.root.handlers:
+    handler.addFilter(RequestIDFilter())
+
 log = logging.getLogger("user.grpc_server")
 
 
@@ -28,11 +51,17 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
         session = SessionLocal()
         return session, UserService(UserRepository(session))
 
+    def _set_request_id(self, context):
+        rid = _extract_request_id(context)
+        _log_request_id.set(rid)
+
     def _abort_database_unavailable(self, context, exc):
+        self._set_request_id(context)
         log.exception("user database operation failed: %s", exc)
         context.abort(grpc.StatusCode.UNAVAILABLE, "database unavailable")
 
     def RegisterUser(self, request, context):
+        self._set_request_id(context)
         session, service = self._service()
         try:
             user, plain_password = service.register_user(
@@ -53,6 +82,7 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             session.close()
 
     def DeactivateAllUsers(self, request, context):
+        self._set_request_id(context)
         session, service = self._service()
         try:
             affected = service.deactivate_all_users()
@@ -63,6 +93,7 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             session.close()
 
     def Login(self, request, context):
+        self._set_request_id(context)
         session, service = self._service()
         try:
             result = service.login(request.username, request.password)
@@ -75,6 +106,7 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             session.close()
 
     def GetUser(self, request, context):
+        self._set_request_id(context)
         session, service = self._service()
         try:
             user = service.get_user(request.rut)
@@ -93,6 +125,7 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             session.close()
 
     def ListUsers(self, request, context):
+        self._set_request_id(context)
         session, service = self._service()
         try:
             return user_pb2.ListUsersResponse(
@@ -113,6 +146,7 @@ class UserServiceHandler(user_pb2_grpc.UserServiceServicer):
             session.close()
 
     def SetUserStatus(self, request, context):
+        self._set_request_id(context)
         session, service = self._service()
         try:
             ok = service.set_user_status(request.rut, request.status)
@@ -130,6 +164,12 @@ def serve():
     server = grpc.server(
         futures.ThreadPoolExecutor(max_workers=10),
         interceptors=[MetricsInterceptor()],
+        options=[
+            ("grpc.keepalive_time_ms", 60000),
+            ("grpc.keepalive_timeout_ms", 20000),
+            ("grpc.keepalive_permit_without_calls", 1),
+            ("grpc.http2.min_ping_interval_without_data_ms", 30000),
+        ],
     )
     user_pb2_grpc.add_UserServiceServicer_to_server(UserServiceHandler(), server)
     port = settings.grpc_port
