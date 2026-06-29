@@ -7,14 +7,15 @@ import logging
 from concurrent import futures
 
 import grpc
+from grpc_health.v1 import health_pb2_grpc
 
 from config import GRPC_PORT
-from handler import ResultsServiceServicer
+from handler import ResultsServiceServicer, HealthServicer
 from pb import results_pb2_grpc
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    format="%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s",
 )
 log = logging.getLogger("results-service")
 
@@ -25,6 +26,7 @@ def serve():
     results_pb2_grpc.add_ResultsServiceServicer_to_server(
         ResultsServiceServicer(), server
     )
+    health_pb2_grpc.add_HealthServicer_to_server(HealthServicer(), server)
 
     server.add_insecure_port(f"[::]:{GRPC_PORT}")
     server.start()

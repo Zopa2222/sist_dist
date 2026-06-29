@@ -5,7 +5,11 @@ getCategoria.
 """
 import logging
 import grpc
+import pybreaker
 from fastapi import APIRouter, HTTPException, Query
+
+from grpc_clients import _retry_rpc, scoring_stub, roster_stub, BulkheadFullError
+from validators import validate_judge_banca, get_active_gymnast, BackendUnavailableError
 
 log = logging.getLogger("gateway.routes.scoring")
 router = APIRouter()
@@ -20,28 +24,30 @@ async def store_score(
     value: float = Query(...),
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.StoreScore(
-            scoring_pb2.StoreScoreRequest(
-                championship=championship,
-                category=category,
-                gymnast_rut=gymnast_rut,
-                role=role,
-                puntaje=value,
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.StoreScore(
+                scoring_pb2.StoreScoreRequest(
+                    championship=championship,
+                    category=category,
+                    gymnast_rut=gymnast_rut,
+                    role=role,
+                    puntaje=value,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        channel.close()
         return {"ok": resp.ok}
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Scoring service circuit open")
     except grpc.RpcError as e:
         log.error("store_score failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("store_score failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Scoring service error: {e.code()}")
 
 
 @router.post("/scores/submit-all")
@@ -63,8 +69,6 @@ async def submit_all_score(
     desc: float = Query(default=0.0),
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
-    from validators import validate_judge_banca, get_active_gymnast, BackendUnavailableError
 
     try:
         validation = await validate_judge_banca(judge_rut, championship, banca)
@@ -84,55 +88,77 @@ async def submit_all_score(
     e_values = [v for v in [e1, e2, e3, e4] if v != 0]
 
     try:
-        stub, channel = scoring_stub()
+        _retry_rpc(
+            scoring_stub,
+            lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
+                championship=championship, category=category,
+                gymnast_rut=gymnast_rut, role="db", puntaje=db,
+            ), timeout=5),
+            "scoring",
+        )
 
-        stub.StoreScore(scoring_pb2.StoreScoreRequest(
-            championship=championship, category=category,
-            gymnast_rut=gymnast_rut, role="db", puntaje=db,
-        ), timeout=5)
-
-        stub.StoreScore(scoring_pb2.StoreScoreRequest(
-            championship=championship, category=category,
-            gymnast_rut=gymnast_rut, role="da", puntaje=da,
-        ), timeout=5)
+        _retry_rpc(
+            scoring_stub,
+            lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
+                championship=championship, category=category,
+                gymnast_rut=gymnast_rut, role="da", puntaje=da,
+            ), timeout=5),
+            "scoring",
+        )
 
         for a_val in a_values:
-            stub.StoreScore(scoring_pb2.StoreScoreRequest(
-                championship=championship, category=category,
-                gymnast_rut=gymnast_rut, role="a", puntaje=a_val,
-            ), timeout=5)
+            _retry_rpc(
+                scoring_stub,
+                lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
+                    championship=championship, category=category,
+                    gymnast_rut=gymnast_rut, role="a", puntaje=a_val,
+                ), timeout=5),
+                "scoring",
+            )
 
         for e_val in e_values:
-            stub.StoreScore(scoring_pb2.StoreScoreRequest(
-                championship=championship, category=category,
-                gymnast_rut=gymnast_rut, role="e", puntaje=e_val,
-            ), timeout=5)
+            _retry_rpc(
+                scoring_stub,
+                lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
+                    championship=championship, category=category,
+                    gymnast_rut=gymnast_rut, role="e", puntaje=e_val,
+                ), timeout=5),
+                "scoring",
+            )
 
         if desc != 0:
-            stub.StoreScore(scoring_pb2.StoreScoreRequest(
-                championship=championship, category=category,
-                gymnast_rut=gymnast_rut, role="desc", puntaje=desc,
-            ), timeout=5)
+            _retry_rpc(
+                scoring_stub,
+                lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
+                    championship=championship, category=category,
+                    gymnast_rut=gymnast_rut, role="desc", puntaje=desc,
+                ), timeout=5),
+                "scoring",
+            )
 
-        display = stub.GetGymnastDisplay(
-            scoring_pb2.GetGymnastDisplayRequest(
-                championship=championship, category=category,
+        display = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetGymnastDisplay(
+                scoring_pb2.GetGymnastDisplayRequest(
+                    championship=championship, category=category,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        channel.close()
 
         return {
             "ok": True,
             "total": display.total,
             "gymnast_rut": gymnast_rut,
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Scoring service circuit open")
     except grpc.RpcError as e:
         log.error("submit_all_score failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("submit_all_score failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Scoring service error: {e.code()}")
 
 
 @router.post("/scores/submit-one")
@@ -145,8 +171,6 @@ async def submit_one_score(
     banca: int = Query(...),
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
-    from validators import validate_judge_banca, get_active_gymnast, BackendUnavailableError
 
     try:
         validation = await validate_judge_banca(judge_rut, championship, banca)
@@ -162,37 +186,44 @@ async def submit_one_score(
     gymnast_rut = active["gymnast_rut"]
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.StoreScore(
-            scoring_pb2.StoreScoreRequest(
-                championship=championship,
-                category=category,
-                gymnast_rut=gymnast_rut,
-                role=rol,
-                puntaje=puntaje,
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.StoreScore(
+                scoring_pb2.StoreScoreRequest(
+                    championship=championship,
+                    category=category,
+                    gymnast_rut=gymnast_rut,
+                    role=rol,
+                    puntaje=puntaje,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
 
-        display = stub.GetGymnastDisplay(
-            scoring_pb2.GetGymnastDisplayRequest(
-                championship=championship, category=category,
+        display = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetGymnastDisplay(
+                scoring_pb2.GetGymnastDisplayRequest(
+                    championship=championship, category=category,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        channel.close()
 
         return {
             "ok": resp.ok,
             "totalParcial": display.total,
             "gymnast_rut": gymnast_rut,
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Scoring service circuit open")
     except grpc.RpcError as e:
         log.error("submit_one_score failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("submit_one_score failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Scoring service error: {e.code()}")
 
 
 @router.post("/scores/update")
@@ -204,40 +235,46 @@ async def update_score(
     puntaje: float = Query(...),
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.UpdateScore(
-            scoring_pb2.UpdateScoreRequest(
-                championship=championship,
-                category=category,
-                gymnast_rut=gymnast_rut,
-                role=rol,
-                index=0,
-                puntaje=puntaje,
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.UpdateScore(
+                scoring_pb2.UpdateScoreRequest(
+                    championship=championship,
+                    category=category,
+                    gymnast_rut=gymnast_rut,
+                    role=rol,
+                    index=0,
+                    puntaje=puntaje,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
 
-        display = stub.GetGymnastDisplay(
-            scoring_pb2.GetGymnastDisplayRequest(
-                championship=championship, category=category,
+        display = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetGymnastDisplay(
+                scoring_pb2.GetGymnastDisplayRequest(
+                    championship=championship, category=category,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        channel.close()
 
         return {
             "ok": resp.ok,
             "total": display.total,
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Scoring service circuit open")
     except grpc.RpcError as e:
         log.error("update_score failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("update_score failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Scoring service error: {e.code()}")
 
 
 @router.get("/scores/category")
@@ -246,26 +283,29 @@ async def get_categoria(
 ):
     import scoring_pb2
     import roster_pb2
-    from grpc_clients import scoring_stub, roster_stub
 
     try:
-        stub_s, ch_s = scoring_stub()
-        resp = stub_s.GetFinalResults(
-            scoring_pb2.GetFinalResultsRequest(
-                championship=championship, category=category
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetFinalResults(
+                scoring_pb2.GetFinalResultsRequest(
+                    championship=championship, category=category
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
 
-        stub_r, ch_r = roster_stub()
-        gym_resp = stub_r.GetGymnastsByCategory(
-            roster_pb2.GetGymnastsByCategoryRequest(
-                championship_id=championship, category=category
+        gym_resp = _retry_rpc(
+            roster_stub,
+            lambda s: s.GetGymnastsByCategory(
+                roster_pb2.GetGymnastsByCategoryRequest(
+                    championship_id=championship, category=category
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "roster",
         )
-        ch_s.close()
-        ch_r.close()
 
         gym_map = {g.gymnast_rut: (g.gymnast_name, g.club) for g in gym_resp.gymnasts}
 
@@ -287,12 +327,13 @@ async def get_categoria(
                 for s in resp.gymnasts
             ],
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Service circuit open")
     except grpc.RpcError as e:
         log.error("get_categoria failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("get_categoria failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Service error: {e.code()}")
 
 
 @router.get("/scores/public")
@@ -301,29 +342,32 @@ async def get_public_results(
 ):
     import scoring_pb2
     import roster_pb2
-    from grpc_clients import scoring_stub, roster_stub
 
     try:
-        stub_s, ch_s = scoring_stub()
-        resp = stub_s.GetPublicResults(
-            scoring_pb2.GetPublicResultsRequest(
-                championship=championship, category=category
-            ),
-            timeout=5,
-        )
-        ch_s.close()
-
-        # Fetch names from roster
-        name_map = {}
-        try:
-            stub_r, ch_r = roster_stub()
-            gym_resp = stub_r.GetGymnastsByCategory(
-                roster_pb2.GetGymnastsByCategoryRequest(
-                    championship_id=championship, category=category
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetPublicResults(
+                scoring_pb2.GetPublicResultsRequest(
+                    championship=championship, category=category
                 ),
                 timeout=5,
+            ),
+            "scoring",
+        )
+
+        # Fetch names from roster (graceful degradation on failure)
+        name_map = {}
+        try:
+            gym_resp = _retry_rpc(
+                roster_stub,
+                lambda s: s.GetGymnastsByCategory(
+                    roster_pb2.GetGymnastsByCategoryRequest(
+                        championship_id=championship, category=category
+                    ),
+                    timeout=5,
+                ),
+                "roster",
             )
-            ch_r.close()
             for g in gym_resp.gymnasts:
                 name_map[g.gymnast_rut] = (g.gymnast_name, g.club, g.order)
         except Exception:
@@ -346,9 +390,10 @@ async def get_public_results(
                 for s in resp.gymnasts
             ],
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Service circuit open")
     except grpc.RpcError as e:
         log.error("get_public_results failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("get_public_results failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Service error: {e.code()}")

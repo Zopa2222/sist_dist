@@ -6,7 +6,10 @@ uploadRosterExcel.
 import logging
 import io
 import grpc
+import pybreaker
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File
+
+from grpc_clients import _retry_rpc, roster_stub, scoring_stub, BulkheadFullError
 
 log = logging.getLogger("gateway.routes.championship")
 router = APIRouter()
@@ -15,32 +18,38 @@ router = APIRouter()
 @router.get("/championship/current")
 async def get_current_championship():
     import roster_pb2
-    from grpc_clients import roster_stub
 
     try:
-        stub, channel = roster_stub()
-        active = stub.GetActiveChampionship(
-            roster_pb2.GetActiveChampionshipRequest(), timeout=5
-        )
-        categories_resp = stub.GetCategoriesByChampionship(
-            roster_pb2.GetCategoriesByChampionshipRequest(
-                championship_id=active.name
+        active = _retry_rpc(
+            roster_stub,
+            lambda s: s.GetActiveChampionship(
+                roster_pb2.GetActiveChampionshipRequest(), timeout=5
             ),
-            timeout=5,
+            "roster",
         )
-        channel.close()
+        categories_resp = _retry_rpc(
+            roster_stub,
+            lambda s: s.GetCategoriesByChampionship(
+                roster_pb2.GetCategoriesByChampionshipRequest(
+                    championship_id=active.name
+                ),
+                timeout=5,
+            ),
+            "roster",
+        )
         return {
             "championshipId": active.championship_id,
             "name": active.name,
             "date": active.date,
             "categories": list(categories_resp.categories),
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Roster service circuit open")
     except grpc.RpcError as e:
         log.error("get_current_championship failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Roster service error: {e}")
-    except Exception as e:
-        log.error("get_current_championship failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Roster service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Roster service error: {e.code()}")
 
 
 @router.get("/gymnasts")
@@ -48,17 +57,18 @@ async def get_gymnasts(
     championship_id: str = Query(...), category: str = Query(...)
 ):
     import roster_pb2
-    from grpc_clients import roster_stub
 
     try:
-        stub, channel = roster_stub()
-        resp = stub.GetGymnastsByCategory(
-            roster_pb2.GetGymnastsByCategoryRequest(
-                championship_id=championship_id, category=category
+        resp = _retry_rpc(
+            roster_stub,
+            lambda s: s.GetGymnastsByCategory(
+                roster_pb2.GetGymnastsByCategoryRequest(
+                    championship_id=championship_id, category=category
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "roster",
         )
-        channel.close()
         return {
             "gymnasts": [
                 {
@@ -70,12 +80,13 @@ async def get_gymnasts(
                 for g in resp.gymnasts
             ]
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Roster service circuit open")
     except grpc.RpcError as e:
         log.error("get_gymnasts failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Roster service error: {e}")
-    except Exception as e:
-        log.error("get_gymnasts failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Roster service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Roster service error: {e.code()}")
 
 
 @router.post("/championship/active-gymnast")
@@ -86,26 +97,28 @@ async def set_active_gymnast(
     championship: str = Query(...),
 ):
     import scoring_pb2
-    from grpc_clients import scoring_stub
 
     try:
-        stub, channel = scoring_stub()
-        resp = stub.SetGymnastDisplay(
-            scoring_pb2.SetGymnastDisplayRequest(
-                championship=championship,
-                category=category,
-                gymnast_rut=gymnast_rut,
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.SetGymnastDisplay(
+                scoring_pb2.SetGymnastDisplayRequest(
+                    championship=championship,
+                    category=category,
+                    gymnast_rut=gymnast_rut,
+                ),
+                timeout=5,
             ),
-            timeout=5,
+            "scoring",
         )
-        channel.close()
         return {"ok": resp.ok, "banca": banca}
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Scoring service circuit open")
     except grpc.RpcError as e:
         log.error("set_active_gymnast failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
-    except Exception as e:
-        log.error("set_active_gymnast failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Scoring service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Scoring service error: {e.code()}")
 
 
 @router.get("/championship/active-gymnast")
@@ -116,29 +129,32 @@ async def get_active_gymnast(
 ):
     import scoring_pb2
     import roster_pb2
-    from grpc_clients import scoring_stub, roster_stub
 
     try:
-        stub_s, ch_s = scoring_stub()
-        resp = stub_s.GetActiveGymnast(
-            scoring_pb2.GetActiveGymnastRequest(banca=banca),
-            timeout=5,
+        resp = _retry_rpc(
+            scoring_stub,
+            lambda s: s.GetActiveGymnast(
+                scoring_pb2.GetActiveGymnastRequest(banca=banca),
+                timeout=5,
+            ),
+            "scoring",
         )
-        ch_s.close()
 
         # Fetch name/club from roster
         name = ""
         club = ""
         if resp.gymnast_rut:
             try:
-                stub_r, ch_r = roster_stub()
-                gym_resp = stub_r.GetGymnastsByCategory(
-                    roster_pb2.GetGymnastsByCategoryRequest(
-                        championship_id=championship, category=category
+                gym_resp = _retry_rpc(
+                    roster_stub,
+                    lambda s: s.GetGymnastsByCategory(
+                        roster_pb2.GetGymnastsByCategoryRequest(
+                            championship_id=championship, category=category
+                        ),
+                        timeout=5,
                     ),
-                    timeout=5,
+                    "roster",
                 )
-                ch_r.close()
                 for g in gym_resp.gymnasts:
                     if g.gymnast_rut == resp.gymnast_rut:
                         name = g.gymnast_name
@@ -154,12 +170,13 @@ async def get_active_gymnast(
             "category": category,
             "banca": banca,
         }
+    except BulkheadFullError:
+        raise HTTPException(status_code=503, detail="Service overloaded, retry later")
+    except pybreaker.CircuitBreakerError:
+        raise HTTPException(status_code=503, detail="Service circuit open")
     except grpc.RpcError as e:
         log.error("get_active_gymnast failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Service error: {e}")
-    except Exception as e:
-        log.error("get_active_gymnast failed (connection): %s", e)
-        raise HTTPException(status_code=503, detail=f"Service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Service error: {e.code()}")
 
 
 @router.post("/upload/roster")
@@ -170,7 +187,6 @@ async def upload_roster_excel(
 ):
     import scoring_pb2
     import roster_pb2
-    from grpc_clients import scoring_stub, roster_stub
 
     if not file.filename or not file.filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Debe subir un archivo Excel (.xlsx)")
@@ -213,49 +229,58 @@ async def upload_roster_excel(
             ]
             categories.append(scoring_pb2.CategoryInput(category=cat, gymnasts=gymnasts))
 
-        stub_s, ch_s = scoring_stub()
-        init_resp = stub_s.InitializeChampionship(
+        _retry_rpc(
+            scoring_stub,
+            lambda s: s.InitializeChampionship(
                 scoring_pb2.InitializeChampionshipRequest(
                     championship=championship,
                     date=date,
                     categories=categories,
                 ),
-            timeout=10,
+                timeout=10,
+            ),
+            "scoring",
         )
-        ch_s.close()
 
         # Create championship in roster service too
-        stub_r_champ, ch_r_champ = roster_stub()
-        stub_r_champ.CreateChampionship(
-            roster_pb2.CreateChampionshipRequest(name=championship),
-            timeout=5,
+        _retry_rpc(
+            roster_stub,
+            lambda s: s.CreateChampionship(
+                roster_pb2.CreateChampionshipRequest(name=championship),
+                timeout=5,
+            ),
+            "roster",
         )
-        ch_r_champ.close()
 
         inserted = 0
         for g in gymnasts_detail:
             try:
-                stub_r, ch_r = roster_stub()
-                stub_r.CreateGymnast(
-                    roster_pb2.CreateGymnastRequest(
-                        gymnast_rut=g["rut"],
-                        gymnast_name=g["name"],
-                        club=g["club"],
-                        category=g["category"],
-                        order=g["order"],
-                        championship_id=championship,
+                _retry_rpc(
+                    roster_stub,
+                    lambda s: s.CreateGymnast(
+                        roster_pb2.CreateGymnastRequest(
+                            gymnast_rut=g["rut"],
+                            gymnast_name=g["name"],
+                            club=g["club"],
+                            category=g["category"],
+                            order=g["order"],
+                            championship_id=championship,
+                        ),
+                        timeout=5,
                     ),
-                    timeout=5,
+                    "roster",
                 )
-                ch_r.close()
                 inserted += 1
             except Exception as e:
                 log.warning("create_gymnast failed for %s: %s", g["rut"], e)
 
         return {"ok": True, "inserted": inserted, "total": len(gymnasts_detail)}
+    except pybreaker.CircuitBreakerError as e:
+        log.error("upload_roster_excel circuit open: %s", e)
+        raise HTTPException(status_code=503, detail=f"Service circuit open: {e}")
     except grpc.RpcError as e:
         log.error("upload_roster_excel failed: %s", e)
-        raise HTTPException(status_code=503, detail=f"Service error: {e}")
+        raise HTTPException(status_code=503, detail=f"Service error: {e.code()}")
     except Exception as e:
         log.error("upload_roster_excel failed: %s", e)
         raise HTTPException(status_code=500, detail=str(e))

@@ -29,6 +29,7 @@ async def get_status():
     )
     import roster_pb2
     import user_pb2
+    from circuit_breaker import circuit_state_summary
 
     services = {}
 
@@ -62,4 +63,5 @@ async def get_status():
     services["message"] = (
         "all services available" if all_ok else "some services unavailable"
     )
+    services["circuit_breakers"] = circuit_state_summary()
     return services
