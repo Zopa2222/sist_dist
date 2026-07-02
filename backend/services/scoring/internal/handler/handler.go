@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log"
 
-	pb "scoring-service/pb"
 	"scoring-service/internal/model"
 	"scoring-service/internal/service"
+	pb "scoring-service/pb"
 
 	"google.golang.org/grpc/health/grpc_health_v1"
 )
@@ -51,11 +51,24 @@ func (h *Handler) InitializeChampionship(ctx context.Context, req *pb.Initialize
 	}, nil
 }
 
+func (h *Handler) GetRosterImportStatus(ctx context.Context, req *pb.GetRosterImportStatusRequest) (*pb.GetRosterImportStatusResponse, error) {
+	return h.svc.GetRosterImportStatus(ctx, req.ImportId)
+}
+
 // StoreScore stores a single score and recalculates the total.
 func (h *Handler) StoreScore(ctx context.Context, req *pb.StoreScoreRequest) (*pb.StoreScoreResponse, error) {
 	log.Printf("[HANDLER] StoreScore: %s/%s/%s role=%s value=%v", req.Championship, req.Category, req.GymnastRut, req.Role, req.Puntaje)
 
-	score, err := h.svc.StoreScore(ctx, req.Championship, req.Category, req.GymnastRut, req.Role, req.Puntaje)
+	score, err := h.svc.StoreScore(
+		ctx,
+		req.Championship,
+		req.Category,
+		req.GymnastRut,
+		req.Role,
+		req.Puntaje,
+		req.IdempotencyKey,
+		req.JudgeRut,
+	)
 	if err != nil {
 		log.Printf("[HANDLER] Error storing score: %v", err)
 		return &pb.StoreScoreResponse{Ok: false}, err
@@ -78,11 +91,47 @@ func (h *Handler) StoreScore(ctx context.Context, req *pb.StoreScoreRequest) (*p
 	}, nil
 }
 
+func (h *Handler) SubmitScorecard(ctx context.Context, req *pb.SubmitScorecardRequest) (*pb.SubmitScorecardResponse, error) {
+	score, replayed, err := h.svc.SubmitScorecard(
+		ctx,
+		req.Championship,
+		req.Category,
+		req.GymnastRut,
+		req.JudgeRut,
+		req.Db,
+		req.Da,
+		req.A,
+		req.E,
+		req.Desc,
+		req.IdempotencyKey,
+	)
+	if err != nil {
+		return &pb.SubmitScorecardResponse{Ok: false}, err
+	}
+	return &pb.SubmitScorecardResponse{
+		Ok:       true,
+		Replayed: replayed,
+		ScoreSummary: &pb.ScoreSummary{
+			Db: score.Db, Da: score.Da, A: score.A, E: score.E,
+			Desc: score.Desc, Total: score.Total,
+		},
+	}, nil
+}
+
 // UpdateScore updates a specific score and recalculates the total.
 func (h *Handler) UpdateScore(ctx context.Context, req *pb.UpdateScoreRequest) (*pb.UpdateScoreResponse, error) {
 	log.Printf("[HANDLER] UpdateScore: %s/%s/%s role=%s index=%d value=%v", req.Championship, req.Category, req.GymnastRut, req.Role, req.Index, req.Puntaje)
 
-	score, err := h.svc.UpdateScore(ctx, req.Championship, req.Category, req.GymnastRut, req.Role, req.Index, req.Puntaje)
+	score, err := h.svc.UpdateScore(
+		ctx,
+		req.Championship,
+		req.Category,
+		req.GymnastRut,
+		req.Role,
+		req.Index,
+		req.Puntaje,
+		req.IdempotencyKey,
+	)
 	if err != nil {
 		log.Printf("[HANDLER] Error updating score: %v", err)
 		return &pb.UpdateScoreResponse{Ok: false}, err
@@ -135,8 +184,7 @@ func (h *Handler) GetGymnastDisplay(ctx context.Context, req *pb.GetGymnastDispl
 func (h *Handler) SetGymnastDisplay(ctx context.Context, req *pb.SetGymnastDisplayRequest) (*pb.SetGymnastDisplayResponse, error) {
 	log.Printf("[HANDLER] SetGymnastDisplay: %s/%s/%s", req.Championship, req.Category, req.GymnastRut)
 
-	// Use banca=0 as default since the proto no longer includes banca
-	if err := h.svc.SetGymnastDisplay(ctx, req.GymnastRut, req.Category, req.Championship, 0); err != nil {
+	if err := h.svc.SetGymnastDisplay(ctx, req.GymnastRut, req.Category, req.Championship, req.Banca); err != nil {
 		log.Printf("[HANDLER] Error setting gymnast display: %v", err)
 		return &pb.SetGymnastDisplayResponse{Ok: false}, err
 	}

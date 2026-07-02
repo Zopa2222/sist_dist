@@ -14,8 +14,11 @@ type GymnastDocument struct {
 
 // GymnastActive represents the active gymnast in global_db.gimnasta_activa.
 type GymnastActive struct {
-	Rut       string `bson:"rut"`
-	UpdatedAt string `bson:"updated_at"`
+	Rut          string `bson:"rut"`
+	Championship string `bson:"championship"`
+	Category     string `bson:"category"`
+	Banca        int32  `bson:"banca"`
+	UpdatedAt    string `bson:"updated_at"`
 }
 
 // PublicGymnast tracks public visibility in scoring_db.public_gymnasts.

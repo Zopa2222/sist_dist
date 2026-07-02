@@ -19,13 +19,12 @@ class UserRepository:
 
     def save(self, user: User):
         self.session.add(user)
-        self.session.commit()
+        self.session.flush()
         self.session.refresh(user)
         return user
 
     def deactivate_all(self):
         result = self.session.execute(update(User).values(status=False))
-        self.session.commit()
         return result.rowcount or 0
 
     def set_status(self, rut: str, status: bool):
@@ -33,5 +32,5 @@ class UserRepository:
         if user is None:
             return False
         user.status = status
-        self.session.commit()
+        self.session.flush()
         return True

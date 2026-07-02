@@ -7,7 +7,7 @@ import grpc
 import pybreaker
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from grpc_clients import _retry_rpc, results_stub, BulkheadFullError
+from grpc_clients import _retry_rpc, results_stub, scoring_stub, BulkheadFullError
 
 log = logging.getLogger("gateway.routes.results")
 router = APIRouter()
@@ -19,22 +19,22 @@ async def publish_one_score(
     category: str = Query(...),
     gymnast_rut: str = Query(...),
 ):
-    import results_pb2
+    import scoring_pb2
 
     try:
         resp = _retry_rpc(
-            results_stub,
-            lambda s: s.PublishOneScore(
-                results_pb2.PublishOneScoreRequest(
-                    championship_id=championship,
+            scoring_stub,
+            lambda s: s.SetPublicGymnast(
+                scoring_pb2.SetPublicGymnastRequest(
+                    championship=championship,
                     category=category,
                     gymnast_rut=gymnast_rut,
                 ),
                 timeout=5,
             ),
-            "results",
+            "scoring",
         )
-        return {"ok": resp.success}
+        return {"ok": resp.ok}
     except BulkheadFullError:
         raise HTTPException(status_code=503, detail="Results service overloaded, retry later")
     except pybreaker.CircuitBreakerError:
@@ -50,22 +50,22 @@ async def private_one_score(
     category: str = Query(...),
     gymnast_rut: str = Query(...),
 ):
-    import results_pb2
+    import scoring_pb2
 
     try:
         resp = _retry_rpc(
-            results_stub,
-            lambda s: s.PrivateOneScore(
-                results_pb2.PrivateOneScoreRequest(
-                    championship_id=championship,
+            scoring_stub,
+            lambda s: s.SetPrivateGymnast(
+                scoring_pb2.SetPrivateGymnastRequest(
+                    championship=championship,
                     category=category,
                     gymnast_rut=gymnast_rut,
                 ),
                 timeout=5,
             ),
-            "results",
+            "scoring",
         )
-        return {"ok": resp.success}
+        return {"ok": resp.ok}
     except BulkheadFullError:
         raise HTTPException(status_code=503, detail="Results service overloaded, retry later")
     except pybreaker.CircuitBreakerError:
@@ -77,18 +77,18 @@ async def private_one_score(
 
 @router.post("/results/publish-all")
 async def publish_all_scores(championship: str = Query(...)):
-    import results_pb2
+    import scoring_pb2
 
     try:
         resp = _retry_rpc(
-            results_stub,
-            lambda s: s.PublishAllScores(
-                results_pb2.PublishAllScoresRequest(championship_id=championship),
+            scoring_stub,
+            lambda s: s.SetPublicAllGymnasts(
+                scoring_pb2.SetPublicAllGymnastsRequest(championship=championship),
                 timeout=10,
             ),
-            "results",
+            "scoring",
         )
-        return {"ok": resp.success, "affected": resp.affected}
+        return {"ok": resp.ok, "affected": resp.affected}
     except BulkheadFullError:
         raise HTTPException(status_code=503, detail="Results service overloaded, retry later")
     except pybreaker.CircuitBreakerError:

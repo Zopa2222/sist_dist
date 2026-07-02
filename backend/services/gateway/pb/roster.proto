@@ -49,6 +49,7 @@ message Gymnast {
 // Crea un nuevo campeonato en el sistema.
 message CreateChampionshipRequest {
     string name = 1;             // Nombre del campeonato
+    string date = 2;             // Fecha ISO-8601 del campeonato
 }
 
 message CreateChampionshipResponse {
@@ -201,6 +202,27 @@ message DeleteGymnastResponse {
     bool ok = 1;
 }
 
+message ImportRosterGymnast {
+    string gymnast_rut  = 1;
+    string gymnast_name = 2;
+    string club         = 3;
+    string category     = 4;
+    int32  order        = 5;
+}
+
+message ImportRosterRequest {
+    string import_id = 1;
+    string name      = 2;
+    string date      = 3;
+    repeated ImportRosterGymnast gymnasts = 4;
+}
+
+message ImportRosterResponse {
+    string championship_id = 1;
+    int32  imported         = 2;
+    bool   replayed         = 3;
+}
+
 // ============================================
 // Definición del servicio gRPC
 // 13 métodos — cobertura completa de §5.3
@@ -214,6 +236,7 @@ service RosterService {
 
     // --- Campeonatos ---
     rpc CreateChampionship (CreateChampionshipRequest) returns (CreateChampionshipResponse);
+    rpc ImportRoster (ImportRosterRequest) returns (ImportRosterResponse);
     rpc GetActiveChampionship (GetActiveChampionshipRequest) returns (GetActiveChampionshipResponse);
 
     // --- Categorías ---

@@ -5,6 +5,8 @@ uploadRosterExcel.
 """
 import logging
 import io
+import hashlib
+import asyncio
 import grpc
 import pybreaker
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File
@@ -106,6 +108,7 @@ async def set_active_gymnast(
                     championship=championship,
                     category=category,
                     gymnast_rut=gymnast_rut,
+                    banca=banca,
                 ),
                 timeout=5,
             ),
@@ -127,8 +130,8 @@ async def get_active_gymnast(
     category: str = Query(...),
     banca: int = Query(...),
 ):
-    import scoring_pb2
     import roster_pb2
+    import scoring_pb2
 
     try:
         resp = _retry_rpc(
@@ -196,7 +199,6 @@ async def upload_roster_excel(
         book = _load_workbook(io.BytesIO(contents), data_only=True)
         sheet = book.active
 
-        gymnasts_by_category = {}
         gymnasts_detail = []
 
         for row in sheet.iter_rows(min_row=2, values_only=True):
@@ -210,71 +212,75 @@ async def upload_roster_excel(
             order_str = str(row[4]).strip() if len(row) > 4 else "0"
             order = int(order_str) if order_str.lstrip("-").isdigit() else 0
 
-            if category not in gymnasts_by_category:
-                gymnasts_by_category[category] = []
-            gymnasts_by_category[category].append(rut)
-
             gymnasts_detail.append({
                 "rut": rut, "name": name, "club": club,
                 "category": category, "order": order,
             })
 
-        categories = []
-        for cat in gymnasts_by_category:
-            gymnasts = [
-                scoring_pb2.GymnastDetail(
-                    gymnast_rut=g["rut"], name=g["name"], club=g["club"], order=g["order"]
-                )
-                for g in gymnasts_detail if g["category"] == cat
-            ]
-            categories.append(scoring_pb2.CategoryInput(category=cat, gymnasts=gymnasts))
-
-        _retry_rpc(
-            scoring_stub,
-            lambda s: s.InitializeChampionship(
-                scoring_pb2.InitializeChampionshipRequest(
-                    championship=championship,
-                    date=date,
-                    categories=categories,
-                ),
-                timeout=10,
-            ),
-            "scoring",
+        canonical_rows = "\n".join(
+            "|".join(
+                [
+                    g["rut"],
+                    g["name"],
+                    g["club"],
+                    g["category"],
+                    str(g["order"]),
+                ]
+            )
+            for g in gymnasts_detail
         )
-
-        # Create championship in roster service too
-        _retry_rpc(
+        import_id = hashlib.sha256(
+            f"{championship}\0{date}\0{canonical_rows}".encode("utf-8")
+        ).hexdigest()
+        response = _retry_rpc(
             roster_stub,
-            lambda s: s.CreateChampionship(
-                roster_pb2.CreateChampionshipRequest(name=championship),
-                timeout=5,
-            ),
-            "roster",
-        )
-
-        inserted = 0
-        for g in gymnasts_detail:
-            try:
-                _retry_rpc(
-                    roster_stub,
-                    lambda s: s.CreateGymnast(
-                        roster_pb2.CreateGymnastRequest(
+            lambda s: s.ImportRoster(
+                roster_pb2.ImportRosterRequest(
+                    import_id=import_id,
+                    name=championship,
+                    date=date,
+                    gymnasts=[
+                        roster_pb2.ImportRosterGymnast(
                             gymnast_rut=g["rut"],
                             gymnast_name=g["name"],
                             club=g["club"],
                             category=g["category"],
                             order=g["order"],
-                            championship_id=championship,
-                        ),
-                        timeout=5,
+                        )
+                        for g in gymnasts_detail
+                    ],
+                ),
+                timeout=20,
+            ),
+            "roster",
+        )
+        scoring_ready = False
+        for _ in range(20):
+            try:
+                status = _retry_rpc(
+                    scoring_stub,
+                    lambda s: s.GetRosterImportStatus(
+                        scoring_pb2.GetRosterImportStatusRequest(import_id=import_id),
+                        timeout=2,
                     ),
-                    "roster",
+                    "scoring",
                 )
-                inserted += 1
-            except Exception as e:
-                log.warning("create_gymnast failed for %s: %s", g["rut"], e)
+            except Exception as exc:
+                log.warning("scoring readiness check failed: %s", exc)
+                break
+            if status.ready:
+                scoring_ready = True
+                break
+            await asyncio.sleep(0.25)
 
-        return {"ok": True, "inserted": inserted, "total": len(gymnasts_detail)}
+        return {
+            "ok": True,
+            "inserted": response.imported,
+            "total": len(gymnasts_detail),
+            "replayed": response.replayed,
+            "importId": import_id,
+            "scoringReady": scoring_ready,
+        }
     except pybreaker.CircuitBreakerError as e:
         log.error("upload_roster_excel circuit open: %s", e)
         raise HTTPException(status_code=503, detail=f"Service circuit open: {e}")

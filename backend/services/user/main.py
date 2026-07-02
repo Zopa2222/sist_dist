@@ -64,4 +64,27 @@ if __name__ == "__main__":
     )
     grpc_thread.start()
 
-    uvicorn.run(app, host=settings.http_host, port=settings.http_port)
+    outbox_relay = None
+    outbox_thread = None
+    if settings.kafka_enabled:
+        from messaging.relay import OutboxRelay
+
+        outbox_relay = OutboxRelay(
+            settings.kafka_bootstrap_servers,
+            settings.kafka_outbox_poll_interval_ms,
+            settings.kafka_outbox_batch_size,
+        )
+        outbox_thread = threading.Thread(
+            target=outbox_relay.run,
+            name="user-outbox-relay",
+            daemon=True,
+        )
+        outbox_thread.start()
+
+    try:
+        uvicorn.run(app, host=settings.http_host, port=settings.http_port)
+    finally:
+        if outbox_relay is not None:
+            outbox_relay.stop()
+        if outbox_thread is not None:
+            outbox_thread.join(timeout=5)

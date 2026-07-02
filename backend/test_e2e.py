@@ -10,9 +10,9 @@ import requests
 import openpyxl
 
 BASE = os.getenv("E2E_BASE_URL", "http://localhost:8000").rstrip("/")
-CHAMPIONSHIP = "test_zona_norte_2026"
-CATEGORY = "PEQUE_ML1"
-BANCA = 1
+CHAMPIONSHIP = os.getenv("E2E_CHAMPIONSHIP", "test_zona_norte_2026")
+CATEGORY = os.getenv("E2E_CATEGORY", "PEQUE_ML1")
+BANCA = int(os.getenv("E2E_BANCA", "1"))
 
 all_pass = True
 results_log = []
@@ -89,6 +89,21 @@ data2["_status_code"] = resp.status_code
 ok2 = (resp.status_code == 200 and data2.get("ok") is True
        and data2.get("inserted") == 3 and data2.get("total") == 3)
 log_step(2, "Upload roster", ok2, data2)
+
+with open(roster_path, "rb") as f:
+    replay_resp = requests.post(
+        f"{BASE}/upload/roster",
+        params={"championship": CHAMPIONSHIP, "date": "2026-05-09"},
+        files={"file": ("roster.xlsx", f, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
+replay_data = replay_resp.json()
+replay_data["_status_code"] = replay_resp.status_code
+log_step(
+    "2b",
+    "Roster import is idempotent",
+    replay_resp.status_code == 200 and replay_data.get("replayed") is True,
+    replay_data,
+)
 
 
 # ============================================================
@@ -246,6 +261,19 @@ for gymnast_idx, (gymnast_rut, gymnast_name, db_val, da_val, a1_val, a2_val, e1_
         else:
             print(f"    ✅ Judge {j_rut} ({j_rol}) score={j_score}: OK (total={data_s.get('totalParcial', '?')})")
 
+    duplicate_resp = requests.post(
+        f"{BASE}/scores/submit-one",
+        params={
+            "championship": CHAMPIONSHIP,
+            "category": CATEGORY,
+            "judge_rut": judge_scores[2][0],
+            "rol": judge_scores[2][1],
+            "puntaje": judge_scores[2][2],
+            "banca": BANCA,
+        },
+    )
+    all_scores_ok = all_scores_ok and duplicate_resp.status_code == 200
+
     log_step(f"8b.{gymnast_idx}",
              f"Submit 7 scores for {gymnast_name}",
              all_scores_ok,
@@ -258,9 +286,12 @@ for gymnast_idx, (gymnast_rut, gymnast_name, db_val, da_val, a1_val, a2_val, e1_
     display_name = data_disp.get("name", "")
     display_names[gymnast_rut] = display_name
     name_ok = display_name == expected_names[gymnast_rut]
+    arrays_not_duplicated = (
+        len(data_disp.get("a", [])) == 2 and len(data_disp.get("e", [])) == 2
+    )
     log_step(f"8c.{gymnast_idx}",
-             f"Verify display name = '{expected_names[gymnast_rut]}'",
-             data_disp.get("_status_code") == 200 and name_ok,
+             f"Verify display and idempotent score arrays for '{expected_names[gymnast_rut]}'",
+             data_disp.get("_status_code") == 200 and name_ok and arrays_not_duplicated,
              data_disp)
 
     # Step 8d: After transition to next gymnast, verify previous scores

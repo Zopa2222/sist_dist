@@ -6,9 +6,11 @@ import (
 	"log"
 	"sort"
 
-	pb "scoring-service/pb"
 	"scoring-service/internal/model"
 	"scoring-service/internal/repository"
+	pb "scoring-service/pb"
+
+	"github.com/google/uuid"
 )
 
 // Service contains the business logic for the scoring service.
@@ -97,7 +99,7 @@ func toProtoScore(doc model.GymnastDocument) *pb.Score {
 		Da:         daVal,
 		A:          doc.A,
 		E:          doc.E,
-		Desc:  descVal,
+		Desc:       descVal,
 		Total:      totalVal,
 		IsPublic:   doc.IsPublic,
 	}
@@ -126,7 +128,7 @@ func toProtoPublicScore(doc model.GymnastDocument) *pb.PublicScore {
 		Order:      0,
 		Db:         dbVal,
 		Da:         daVal,
-		Desc:  descVal,
+		Desc:       descVal,
 		Total:      totalVal,
 	}
 }
@@ -165,7 +167,7 @@ func (s *Service) RecalculateGymnast(ctx context.Context, championship, category
 		Da:         daVal,
 		A:          doc.A,
 		E:          doc.E,
-		Desc:  descVal,
+		Desc:       descVal,
 		Total:      total,
 		IsPublic:   doc.IsPublic,
 	}, nil
@@ -176,20 +178,137 @@ func (s *Service) InitializeChampionship(ctx context.Context, championship strin
 	return s.repo.InitializeChampionship(ctx, championship, categories)
 }
 
-// StoreScore stores a single score and recalculates the total.
-func (s *Service) StoreScore(ctx context.Context, championship, category, gymnastRut, role string, value float64) (*pb.Score, error) {
-	if err := s.repo.StoreScore(ctx, championship, category, gymnastRut, role, value); err != nil {
+func (s *Service) GetRosterImportStatus(ctx context.Context, importID string) (*pb.GetRosterImportStatusResponse, error) {
+	ready, imported, championship, err := s.repo.GetRosterImportStatus(ctx, importID)
+	if err != nil {
 		return nil, err
 	}
-	return s.RecalculateGymnast(ctx, championship, category, gymnastRut)
+	return &pb.GetRosterImportStatusResponse{
+		Ready: ready, Imported: imported, Championship: championship,
+	}, nil
+}
+
+// StoreScore stores a single score and recalculates the total.
+func (s *Service) StoreScore(
+	ctx context.Context,
+	championship, category, gymnastRut, role string,
+	value float64,
+	idempotencyKey, judgeRut string,
+) (*pb.Score, error) {
+	doc, err := s.repo.GetGymnast(ctx, championship, category, gymnastRut)
+	if err != nil {
+		return nil, err
+	}
+	db, da, desc := float64Ptr(doc.DB), float64Ptr(doc.DA), float64Ptr(doc.Descuento)
+	a, e := append([]float64(nil), doc.A...), append([]float64(nil), doc.E...)
+	switch role {
+	case "db":
+		db = value
+	case "da":
+		da = value
+	case "a":
+		a = append(a, value)
+	case "e":
+		e = append(e, value)
+	case "desc":
+		desc = value
+	default:
+		return nil, fmt.Errorf("unknown role: %s", role)
+	}
+	if idempotencyKey == "" {
+		idempotencyKey = "legacy:" + uuid.NewString()
+	}
+	score, _, err := s.SubmitScorecard(
+		ctx, championship, category, gymnastRut, judgeRut,
+		db, da, a, e, desc, idempotencyKey,
+	)
+	return score, err
+}
+
+// SubmitScorecard validates and stores a complete scorecard atomically.
+func (s *Service) SubmitScorecard(
+	ctx context.Context,
+	championship string,
+	category string,
+	gymnastRut string,
+	judgeRut string,
+	db float64,
+	da float64,
+	a []float64,
+	e []float64,
+	desc float64,
+	idempotencyKey string,
+) (*pb.Score, bool, error) {
+	if championship == "" || category == "" || gymnastRut == "" {
+		return nil, false, fmt.Errorf("championship, category and gymnast_rut are required")
+	}
+	if idempotencyKey == "" {
+		return nil, false, fmt.Errorf("idempotency_key is required")
+	}
+	total := computeFinalTotal(db, da, a, e, desc, len(a), len(e))
+	doc, replayed, err := s.repo.SubmitScorecard(
+		ctx,
+		championship,
+		category,
+		gymnastRut,
+		db,
+		da,
+		append([]float64(nil), a...),
+		append([]float64(nil), e...),
+		desc,
+		total,
+		idempotencyKey,
+	)
+	if err != nil {
+		return nil, false, err
+	}
+	log.Printf("[SERVICE] scorecard stored judge=%s aggregate=%s/%s/%s replayed=%t",
+		judgeRut, championship, category, gymnastRut, replayed)
+	return toProtoScore(*doc), replayed, nil
 }
 
 // UpdateScore updates a specific score and recalculates the total.
-func (s *Service) UpdateScore(ctx context.Context, championship, category, gymnastRut, role string, index int32, value float64) (*pb.Score, error) {
-	if err := s.repo.UpdateScore(ctx, championship, category, gymnastRut, role, index, value); err != nil {
+func (s *Service) UpdateScore(
+	ctx context.Context,
+	championship, category, gymnastRut, role string,
+	index int32,
+	value float64,
+	idempotencyKey string,
+) (*pb.Score, error) {
+	doc, err := s.repo.GetGymnast(ctx, championship, category, gymnastRut)
+	if err != nil {
 		return nil, err
 	}
-	return s.RecalculateGymnast(ctx, championship, category, gymnastRut)
+	db, da, desc := float64Ptr(doc.DB), float64Ptr(doc.DA), float64Ptr(doc.Descuento)
+	a, e := append([]float64(nil), doc.A...), append([]float64(nil), doc.E...)
+	switch role {
+	case "db":
+		db = value
+	case "da":
+		da = value
+	case "desc":
+		desc = value
+	case "a":
+		if index < 0 || int(index) >= len(a) {
+			return nil, fmt.Errorf("artistic score index %d is out of range", index)
+		}
+		a[index] = value
+	case "e":
+		if index < 0 || int(index) >= len(e) {
+			return nil, fmt.Errorf("execution score index %d is out of range", index)
+		}
+		e[index] = value
+	default:
+		return nil, fmt.Errorf("unknown role: %s", role)
+	}
+	if idempotencyKey == "" {
+		idempotencyKey = "legacy:" + uuid.NewString()
+	}
+	score, _, err := s.SubmitScorecard(
+		ctx, championship, category, gymnastRut, "",
+		db, da, a, e, desc, idempotencyKey,
+	)
+	return score, err
 }
 
 // GetFinalResults returns all gymnasts in a category with full scores.
@@ -243,7 +362,7 @@ func (s *Service) GetGymnastDisplay(ctx context.Context, championship, category 
 		Da:         daVal,
 		A:          doc.A,
 		E:          doc.E,
-		Desc:  descVal,
+		Desc:       descVal,
 		Total:      totalVal,
 	}, nil
 }
@@ -264,10 +383,12 @@ func (s *Service) GetActiveGymnast(ctx context.Context, banca int32) (*pb.GetAct
 	}
 
 	return &pb.GetActiveGymnastResponse{
-		GymnastRut: active.Rut,
-		Name:       "",
-		Club:       "",
-		Category:   "",
+		GymnastRut:   active.Rut,
+		Name:         "",
+		Club:         "",
+		Category:     active.Category,
+		Championship: active.Championship,
+		Banca:        active.Banca,
 	}, nil
 }
 

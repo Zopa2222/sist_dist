@@ -43,10 +43,20 @@ class ScoringServiceStub(object):
                 request_serializer=pb_dot_scoring__pb2.InitializeChampionshipRequest.SerializeToString,
                 response_deserializer=pb_dot_scoring__pb2.InitializeChampionshipResponse.FromString,
                 _registered_method=True)
+        self.GetRosterImportStatus = channel.unary_unary(
+                '/scoring.ScoringService/GetRosterImportStatus',
+                request_serializer=pb_dot_scoring__pb2.GetRosterImportStatusRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.GetRosterImportStatusResponse.FromString,
+                _registered_method=True)
         self.StoreScore = channel.unary_unary(
                 '/scoring.ScoringService/StoreScore',
                 request_serializer=pb_dot_scoring__pb2.StoreScoreRequest.SerializeToString,
                 response_deserializer=pb_dot_scoring__pb2.StoreScoreResponse.FromString,
+                _registered_method=True)
+        self.SubmitScorecard = channel.unary_unary(
+                '/scoring.ScoringService/SubmitScorecard',
+                request_serializer=pb_dot_scoring__pb2.SubmitScorecardRequest.SerializeToString,
+                response_deserializer=pb_dot_scoring__pb2.SubmitScorecardResponse.FromString,
                 _registered_method=True)
         self.UpdateScore = channel.unary_unary(
                 '/scoring.ScoringService/UpdateScore',
@@ -113,7 +123,19 @@ class ScoringServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetRosterImportStatus(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def StoreScore(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SubmitScorecard(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -187,10 +209,20 @@ def add_ScoringServiceServicer_to_server(servicer, server):
                     request_deserializer=pb_dot_scoring__pb2.InitializeChampionshipRequest.FromString,
                     response_serializer=pb_dot_scoring__pb2.InitializeChampionshipResponse.SerializeToString,
             ),
+            'GetRosterImportStatus': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetRosterImportStatus,
+                    request_deserializer=pb_dot_scoring__pb2.GetRosterImportStatusRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.GetRosterImportStatusResponse.SerializeToString,
+            ),
             'StoreScore': grpc.unary_unary_rpc_method_handler(
                     servicer.StoreScore,
                     request_deserializer=pb_dot_scoring__pb2.StoreScoreRequest.FromString,
                     response_serializer=pb_dot_scoring__pb2.StoreScoreResponse.SerializeToString,
+            ),
+            'SubmitScorecard': grpc.unary_unary_rpc_method_handler(
+                    servicer.SubmitScorecard,
+                    request_deserializer=pb_dot_scoring__pb2.SubmitScorecardRequest.FromString,
+                    response_serializer=pb_dot_scoring__pb2.SubmitScorecardResponse.SerializeToString,
             ),
             'UpdateScore': grpc.unary_unary_rpc_method_handler(
                     servicer.UpdateScore,
@@ -285,6 +317,33 @@ class ScoringService(object):
             _registered_method=True)
 
     @staticmethod
+    def GetRosterImportStatus(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/GetRosterImportStatus',
+            pb_dot_scoring__pb2.GetRosterImportStatusRequest.SerializeToString,
+            pb_dot_scoring__pb2.GetRosterImportStatusResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
     def StoreScore(request,
             target,
             options=(),
@@ -301,6 +360,33 @@ class ScoringService(object):
             '/scoring.ScoringService/StoreScore',
             pb_dot_scoring__pb2.StoreScoreRequest.SerializeToString,
             pb_dot_scoring__pb2.StoreScoreResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SubmitScorecard(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/scoring.ScoringService/SubmitScorecard',
+            pb_dot_scoring__pb2.SubmitScorecardRequest.SerializeToString,
+            pb_dot_scoring__pb2.SubmitScorecardResponse.FromString,
             options,
             channel_credentials,
             insecure,

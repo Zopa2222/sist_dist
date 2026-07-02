@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package gimnasia.events.v1;
+
+option go_package = "gimnasia-events/events;events";
+
+// Stable metadata carried by every Kafka record. The payload field contains
+// the serialized protobuf message named by event_type.
+message EventEnvelope {
+  string event_id = 1;
+  string event_type = 2;
+  uint32 schema_version = 3;
+  string occurred_at = 4;
+  string producer = 5;
+  string aggregate_type = 6;
+  string aggregate_id = 7;
+  string correlation_id = 8;
+  string causation_id = 9;
+  string traceparent = 10;
+  bytes payload = 11;
+}
+
+message UserRegistered {
+  string rut = 1;
+  string name = 2;
+  string brevet = 3;
+  string username = 4;
+  bool active = 5;
+}
+
+message UserStatusChanged {
+  string rut = 1;
+  bool active = 2;
+}
+
+message ChampionshipCreated {
+  string championship_id = 1;
+  string name = 2;
+  string date = 3;
+}
+
+message GymnastUpserted {
+  string championship_id = 1;
+  string category = 2;
+  string gymnast_rut = 3;
+  string gymnast_name = 4;
+  string club = 5;
+  int32 order = 6;
+}
+
+message GymnastRemoved {
+  string championship_id = 1;
+  string gymnast_rut = 2;
+}
+
+message JudgeAssignmentChanged {
+  string championship_id = 1;
+  string judge_rut = 2;
+  string role = 3;
+  int32 banca = 4;
+}
+
+message JudgeAssignmentRemoved {
+  string championship_id = 1;
+  string judge_rut = 2;
+}
+
+message RosterImportCompleted {
+  string championship_id = 1;
+  string import_id = 2;
+  int32 imported = 3;
+}
+
+message ScorecardUpdated {
+  string championship_id = 1;
+  string category = 2;
+  string gymnast_rut = 3;
+  double db = 4;
+  double da = 5;
+  repeated double a = 6;
+  repeated double e = 7;
+  double deduction = 8;
+  double total = 9;
+  bool is_public = 10;
+}
+
+message ActiveGymnastChanged {
+  string championship_id = 1;
+  string category = 2;
+  string gymnast_rut = 3;
+  int32 banca = 4;
+}
+
+message ResultVisibilityChanged {
+  string championship_id = 1;
+  string category = 2;
+  string gymnast_rut = 3;
+  bool is_public = 4;
+  string updated_at = 5;
+}

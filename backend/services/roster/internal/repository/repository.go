@@ -9,7 +9,8 @@ import (
 
 type Repository interface {
 	// Campeonatos
-	CreateChampionship(ctx context.Context, name string) (string, error)
+	CreateChampionship(ctx context.Context, name, date string) (string, error)
+	ImportRoster(ctx context.Context, req *pb.ImportRosterRequest) (*pb.ImportRosterResponse, error)
 	GetActiveChampionship(ctx context.Context) (*pb.GetActiveChampionshipResponse, error)
 
 	// Gimnastas
@@ -31,7 +32,7 @@ type Repository interface {
 
 // RetryConfig define la configuración de reintentos
 type RetryConfig struct {
-	MaxRetries int
+	MaxRetries   int
 	InitialDelay time.Duration
 	MaxDelay     time.Duration
 }

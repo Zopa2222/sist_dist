@@ -8,7 +8,7 @@ Expone:
 import logging
 import time
 import grpc
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 _BUCKETS = [.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5]
 _log = logging.getLogger("results.observability")
@@ -24,6 +24,37 @@ grpc_request_duration_seconds = Histogram(
     "Inbound gRPC request duration in seconds",
     ["method", "status"],
     buckets=_BUCKETS,
+)
+
+kafka_consumer_records_total = Counter(
+    "kafka_consumer_records_total",
+    "Kafka records handled by the Results projector",
+    ["topic", "status"],
+)
+kafka_consumer_processing_seconds = Histogram(
+    "kafka_consumer_processing_seconds",
+    "Kafka projection processing latency",
+    ["topic"],
+    buckets=_BUCKETS,
+)
+kafka_consumer_lag = Gauge(
+    "kafka_consumer_lag",
+    "Approximate consumer lag by topic and partition",
+    ["topic", "partition"],
+)
+kafka_dlq_records_total = Counter(
+    "kafka_dlq_records_total",
+    "Records written to a dead-letter topic",
+    ["source_topic"],
+)
+inbox_duplicates_total = Counter(
+    "inbox_duplicates_total",
+    "Duplicate events skipped by the Results inbox",
+)
+results_projection_age_seconds = Gauge(
+    "results_projection_age_seconds",
+    "Age of the last event applied to the Results projection",
+    ["topic"],
 )
 
 

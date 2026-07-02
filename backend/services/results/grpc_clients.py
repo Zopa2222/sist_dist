@@ -14,6 +14,7 @@ from config import (
     SCORING_HOST, SCORING_PORT,
     ROSTER_HOST, ROSTER_PORT,
     GRPC_TIMEOUT, MAX_RETRIES, BACKOFF_BASE,
+    RESULTS_PROJECTION_READS_ENABLED,
 )
 
 log = logging.getLogger("results-service.clients")
@@ -101,6 +102,12 @@ def fetch_gymnast_map(championship, category):
     Returns {rut: GymnastInfo} dict.
     Falls back to empty dict on failure so callers can degrade gracefully.
     """
+    if RESULTS_PROJECTION_READS_ENABLED:
+        try:
+            from projection import fetch_gymnast_map as projection_fetch
+            return projection_fetch(championship, category)
+        except Exception as exc:
+            log.warning("projection gymnast lookup failed, using gRPC fallback: %s", exc)
     try:
         stub, ch = roster_stub()
 
@@ -126,6 +133,12 @@ def fetch_categories(championship):
     Fetch all category names for a championship from roster-service.
     Returns list[str]. Empty list on failure.
     """
+    if RESULTS_PROJECTION_READS_ENABLED:
+        try:
+            from projection import fetch_categories as projection_fetch
+            return projection_fetch(championship)
+        except Exception as exc:
+            log.warning("projection category lookup failed, using gRPC fallback: %s", exc)
     try:
         stub, ch = roster_stub()
 
@@ -150,6 +163,12 @@ def fetch_final_results(championship, category):
     Fetch all scores for a championship/category from scoring-service.
     Returns the GetFinalResultsResponse. None on failure.
     """
+    if RESULTS_PROJECTION_READS_ENABLED:
+        try:
+            from projection import fetch_final_results as projection_fetch
+            return projection_fetch(championship, category)
+        except Exception as exc:
+            log.warning("projection score lookup failed, using gRPC fallback: %s", exc)
     try:
         stub, ch = scoring_stub()
 
@@ -175,6 +194,12 @@ def fetch_public_results(championship, category):
     Fetch public scores for a championship/category from scoring-service.
     Returns the GetPublicResultsResponse. None on failure.
     """
+    if RESULTS_PROJECTION_READS_ENABLED:
+        try:
+            from projection import fetch_public_results as projection_fetch
+            return projection_fetch(championship, category)
+        except Exception as exc:
+            log.warning("projection public lookup failed, using gRPC fallback: %s", exc)
     try:
         stub, ch = scoring_stub()
 

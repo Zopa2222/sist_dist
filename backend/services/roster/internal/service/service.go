@@ -2,12 +2,13 @@ package service
 
 import (
 	"context"
-	pb "roster-service/pb"
 	"roster-service/internal/repository"
+	pb "roster-service/pb"
 )
 
 type Service interface {
-	CreateChampionship(ctx context.Context, name string) (string, error)
+	CreateChampionship(ctx context.Context, name, date string) (string, error)
+	ImportRoster(ctx context.Context, req *pb.ImportRosterRequest) (*pb.ImportRosterResponse, error)
 	GetActiveChampionship(ctx context.Context) (*pb.GetActiveChampionshipResponse, error)
 	GetCategoriesByChampionship(ctx context.Context, championshipID string) ([]string, error)
 
@@ -35,8 +36,12 @@ func NewRosterService(repo repository.Repository) Service {
 	}
 }
 
-func (s *rosterService) CreateChampionship(ctx context.Context, name string) (string, error) {
-	return s.repo.CreateChampionship(ctx, name)
+func (s *rosterService) CreateChampionship(ctx context.Context, name, date string) (string, error) {
+	return s.repo.CreateChampionship(ctx, name, date)
+}
+
+func (s *rosterService) ImportRoster(ctx context.Context, req *pb.ImportRosterRequest) (*pb.ImportRosterResponse, error) {
+	return s.repo.ImportRoster(ctx, req)
 }
 
 func (s *rosterService) GetActiveChampionship(ctx context.Context) (*pb.GetActiveChampionshipResponse, error) {

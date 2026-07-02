@@ -49,6 +49,13 @@ class Settings:
     admin_username = os.getenv("ADMIN_USERNAME", "")
     admin_password = os.getenv("ADMIN_PASSWORD", "")
 
+    kafka_enabled = os.getenv("KAFKA_ENABLED", "false").lower() == "true"
+    kafka_bootstrap_servers = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
+    kafka_outbox_poll_interval_ms = int(
+        os.getenv("KAFKA_OUTBOX_POLL_INTERVAL_MS", "500")
+    )
+    kafka_outbox_batch_size = int(os.getenv("KAFKA_OUTBOX_BATCH_SIZE", "100"))
+
     @property
     def admin_values(self):
         return {

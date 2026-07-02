@@ -1,0 +1,76 @@
+name: Backend CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts-and-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate event contracts
+        run: >-
+          docker run --rm
+          -v "$PWD/backend/events:/workspace"
+          -w /workspace
+          bufbuild/buf:1.71.0 lint
+
+      - name: Validate Compose
+        working-directory: backend
+        run: docker compose config --quiet
+
+      - name: Validate Grafana dashboard JSON
+        run: python -m json.tool backend/monitoring/grafana/dashboards/kafka.json >/dev/null
+
+  go-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [roster, scoring]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+          cache-dependency-path: backend/services/${{ matrix.service }}/go.sum
+      - name: Test ${{ matrix.service }}
+        working-directory: backend/services/${{ matrix.service }}
+        run: go test ./...
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/services/gateway/requirements.txt
+            backend/services/results/requirements.txt
+            backend/services/user/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            -r backend/services/gateway/requirements.txt \
+            -r backend/services/results/requirements.txt \
+            -r backend/services/user/requirements.txt
+
+      - name: Test Gateway
+        working-directory: backend/services/gateway
+        run: python -m unittest -v test_metrics.py
+
+      - name: Test Results
+        working-directory: backend/services/results
+        run: python -m unittest -v test_metrics.py
+
+      - name: Test User
+        working-directory: backend/services/user
+        run: python -m unittest -v test_metrics.py test_user_service_unit.py

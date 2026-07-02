@@ -324,6 +324,16 @@ class HealthServicer(health_pb2_grpc.HealthServicer):
     """Standard gRPC health check servicer (compatible with grpc-health-probe)."""
 
     def Check(self, request, context):
+        from config import KAFKA_ENABLED
+        if KAFKA_ENABLED:
+            try:
+                from projection import database
+                database().command("ping")
+            except Exception as exc:
+                log.error("Results projection database health check failed: %s", exc)
+                return health_pb2.HealthCheckResponse(
+                    status=health_pb2.HealthCheckResponse.NOT_SERVING
+                )
         return health_pb2.HealthCheckResponse(
             status=health_pb2.HealthCheckResponse.SERVING
         )

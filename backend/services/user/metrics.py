@@ -8,7 +8,7 @@ Expone:
 import logging
 import time
 import grpc
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 _BUCKETS = [.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5]
 _log = logging.getLogger("user.observability")
@@ -24,6 +24,24 @@ grpc_request_duration_seconds = Histogram(
     "Inbound gRPC request duration in seconds",
     ["method", "status"],
     buckets=_BUCKETS,
+)
+
+kafka_producer_records_total = Counter(
+    "kafka_producer_records_total",
+    "Kafka records handled by the producer",
+    ["topic", "status"],
+)
+outbox_pending_events = Gauge(
+    "outbox_pending_events",
+    "Events waiting to be published from the transactional outbox",
+)
+outbox_oldest_event_age_seconds = Gauge(
+    "outbox_oldest_event_age_seconds",
+    "Age in seconds of the oldest unpublished outbox event",
+)
+outbox_publish_failures_total = Counter(
+    "outbox_publish_failures_total",
+    "Failed outbox publication attempts",
 )
 
 

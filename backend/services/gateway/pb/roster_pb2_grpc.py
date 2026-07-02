@@ -59,6 +59,11 @@ class RosterServiceStub(object):
                 request_serializer=pb_dot_roster__pb2.CreateChampionshipRequest.SerializeToString,
                 response_deserializer=pb_dot_roster__pb2.CreateChampionshipResponse.FromString,
                 _registered_method=True)
+        self.ImportRoster = channel.unary_unary(
+                '/roster.RosterService/ImportRoster',
+                request_serializer=pb_dot_roster__pb2.ImportRosterRequest.SerializeToString,
+                response_deserializer=pb_dot_roster__pb2.ImportRosterResponse.FromString,
+                _registered_method=True)
         self.GetActiveChampionship = channel.unary_unary(
                 '/roster.RosterService/GetActiveChampionship',
                 request_serializer=pb_dot_roster__pb2.GetActiveChampionshipRequest.SerializeToString,
@@ -136,6 +141,12 @@ class RosterServiceServicer(object):
     def CreateChampionship(self, request, context):
         """--- Campeonatos ---
         """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ImportRoster(self, request, context):
+        """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -219,6 +230,11 @@ def add_RosterServiceServicer_to_server(servicer, server):
                     servicer.CreateChampionship,
                     request_deserializer=pb_dot_roster__pb2.CreateChampionshipRequest.FromString,
                     response_serializer=pb_dot_roster__pb2.CreateChampionshipResponse.SerializeToString,
+            ),
+            'ImportRoster': grpc.unary_unary_rpc_method_handler(
+                    servicer.ImportRoster,
+                    request_deserializer=pb_dot_roster__pb2.ImportRosterRequest.FromString,
+                    response_serializer=pb_dot_roster__pb2.ImportRosterResponse.SerializeToString,
             ),
             'GetActiveChampionship': grpc.unary_unary_rpc_method_handler(
                     servicer.GetActiveChampionship,
@@ -379,6 +395,33 @@ class RosterService(object):
             '/roster.RosterService/CreateChampionship',
             pb_dot_roster__pb2.CreateChampionshipRequest.SerializeToString,
             pb_dot_roster__pb2.CreateChampionshipResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ImportRoster(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/roster.RosterService/ImportRoster',
+            pb_dot_roster__pb2.ImportRosterRequest.SerializeToString,
+            pb_dot_roster__pb2.ImportRosterResponse.FromString,
             options,
             channel_credentials,
             insecure,

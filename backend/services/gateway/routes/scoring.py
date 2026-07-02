@@ -4,9 +4,10 @@ Especificacion v2: submitAllScore, submitOneScore, updateScore,
 getCategoria.
 """
 import logging
+import hashlib
 import grpc
 import pybreaker
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 
 from grpc_clients import _retry_rpc, scoring_stub, roster_stub, BulkheadFullError
 from validators import validate_judge_banca, get_active_gymnast, BackendUnavailableError
@@ -22,10 +23,18 @@ async def store_score(
     gymnast_rut: str = Query(...),
     role: str = Query(...),
     value: float = Query(...),
+    request_idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key"
+    ),
 ):
     import scoring_pb2
 
     try:
+        idempotency_key = request_idempotency_key or hashlib.sha256(
+            f"{championship}|{category}|{gymnast_rut}|{role}|{value}".encode(
+                "utf-8"
+            )
+        ).hexdigest()
         resp = _retry_rpc(
             scoring_stub,
             lambda s: s.StoreScore(
@@ -35,6 +44,7 @@ async def store_score(
                     gymnast_rut=gymnast_rut,
                     role=role,
                     puntaje=value,
+                    idempotency_key=idempotency_key,
                 ),
                 timeout=5,
             ),
@@ -67,6 +77,9 @@ async def submit_all_score(
     e4: float = Query(default=0),
     banca: int = Query(...),
     desc: float = Query(default=0.0),
+    request_idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key"
+    ),
 ):
     import scoring_pb2
 
@@ -78,7 +91,7 @@ async def submit_all_score(
     if not validation["valid"]:
         raise HTTPException(status_code=403, detail=validation["error"])
 
-    active = await get_active_gymnast(championship, category)
+    active = await get_active_gymnast(championship, category, banca)
     if not active or not active.get("gymnast_rut"):
         raise HTTPException(status_code=400, detail="No hay gimnasta activa en esta categoria")
 
@@ -88,69 +101,39 @@ async def submit_all_score(
     e_values = [v for v in [e1, e2, e3, e4] if v != 0]
 
     try:
-        _retry_rpc(
+        idempotency_source = "|".join([
+            championship, category, gymnast_rut, judge_rut,
+            str(db), str(da), ",".join(map(str, a_values)),
+            ",".join(map(str, e_values)), str(desc),
+        ])
+        idempotency_key = request_idempotency_key or hashlib.sha256(
+            idempotency_source.encode("utf-8")
+        ).hexdigest()
+        response = _retry_rpc(
             scoring_stub,
-            lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
-                championship=championship, category=category,
-                gymnast_rut=gymnast_rut, role="db", puntaje=db,
-            ), timeout=5),
-            "scoring",
-        )
-
-        _retry_rpc(
-            scoring_stub,
-            lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
-                championship=championship, category=category,
-                gymnast_rut=gymnast_rut, role="da", puntaje=da,
-            ), timeout=5),
-            "scoring",
-        )
-
-        for a_val in a_values:
-            _retry_rpc(
-                scoring_stub,
-                lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
-                    championship=championship, category=category,
-                    gymnast_rut=gymnast_rut, role="a", puntaje=a_val,
-                ), timeout=5),
-                "scoring",
-            )
-
-        for e_val in e_values:
-            _retry_rpc(
-                scoring_stub,
-                lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
-                    championship=championship, category=category,
-                    gymnast_rut=gymnast_rut, role="e", puntaje=e_val,
-                ), timeout=5),
-                "scoring",
-            )
-
-        if desc != 0:
-            _retry_rpc(
-                scoring_stub,
-                lambda s: s.StoreScore(scoring_pb2.StoreScoreRequest(
-                    championship=championship, category=category,
-                    gymnast_rut=gymnast_rut, role="desc", puntaje=desc,
-                ), timeout=5),
-                "scoring",
-            )
-
-        display = _retry_rpc(
-            scoring_stub,
-            lambda s: s.GetGymnastDisplay(
-                scoring_pb2.GetGymnastDisplayRequest(
-                    championship=championship, category=category,
+            lambda s: s.SubmitScorecard(
+                scoring_pb2.SubmitScorecardRequest(
+                    championship=championship,
+                    category=category,
+                    gymnast_rut=gymnast_rut,
+                    judge_rut=judge_rut,
+                    db=db,
+                    da=da,
+                    a=a_values,
+                    e=e_values,
+                    desc=desc,
+                    idempotency_key=idempotency_key,
                 ),
-                timeout=5,
+                timeout=10,
             ),
             "scoring",
         )
 
         return {
-            "ok": True,
-            "total": display.total,
+            "ok": response.ok,
+            "total": response.score_summary.total,
             "gymnast_rut": gymnast_rut,
+            "replayed": response.replayed,
         }
     except BulkheadFullError:
         raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")
@@ -169,6 +152,9 @@ async def submit_one_score(
     rol: str = Query(...),
     puntaje: float = Query(...),
     banca: int = Query(...),
+    request_idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key"
+    ),
 ):
     import scoring_pb2
 
@@ -179,13 +165,19 @@ async def submit_one_score(
     if not validation["valid"]:
         raise HTTPException(status_code=403, detail=validation["error"])
 
-    active = await get_active_gymnast(championship, category)
+    active = await get_active_gymnast(championship, category, banca)
     if not active or not active.get("gymnast_rut"):
         raise HTTPException(status_code=400, detail="No hay gimnasta activa en esta categoria")
 
     gymnast_rut = active["gymnast_rut"]
 
     try:
+        idempotency_key = request_idempotency_key or hashlib.sha256(
+            (
+                f"{championship}|{category}|{gymnast_rut}|"
+                f"{judge_rut}|{rol}|{puntaje}"
+            ).encode("utf-8")
+        ).hexdigest()
         resp = _retry_rpc(
             scoring_stub,
             lambda s: s.StoreScore(
@@ -195,6 +187,8 @@ async def submit_one_score(
                     gymnast_rut=gymnast_rut,
                     role=rol,
                     puntaje=puntaje,
+                    idempotency_key=idempotency_key,
+                    judge_rut=judge_rut,
                 ),
                 timeout=5,
             ),
@@ -233,10 +227,18 @@ async def update_score(
     gymnast_rut: str = Query(...),
     rol: str = Query(...),
     puntaje: float = Query(...),
+    request_idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key"
+    ),
 ):
     import scoring_pb2
 
     try:
+        idempotency_key = request_idempotency_key or hashlib.sha256(
+            f"{championship}|{category}|{gymnast_rut}|{rol}|0|{puntaje}".encode(
+                "utf-8"
+            )
+        ).hexdigest()
         resp = _retry_rpc(
             scoring_stub,
             lambda s: s.UpdateScore(
@@ -247,17 +249,7 @@ async def update_score(
                     role=rol,
                     index=0,
                     puntaje=puntaje,
-                ),
-                timeout=5,
-            ),
-            "scoring",
-        )
-
-        display = _retry_rpc(
-            scoring_stub,
-            lambda s: s.GetGymnastDisplay(
-                scoring_pb2.GetGymnastDisplayRequest(
-                    championship=championship, category=category,
+                    idempotency_key=idempotency_key,
                 ),
                 timeout=5,
             ),
@@ -266,7 +258,7 @@ async def update_score(
 
         return {
             "ok": resp.ok,
-            "total": display.total,
+            "total": resp.score_summary.total,
         }
     except BulkheadFullError:
         raise HTTPException(status_code=503, detail="Scoring service overloaded, retry later")

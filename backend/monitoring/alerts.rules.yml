@@ -122,3 +122,47 @@ groups:
         annotations:
           summary: "Target {{ $labels.job }} caído"
           description: "Prometheus no puede scrapear {{ $labels.instance }} ({{ $labels.job }}) hace más de 1 minuto."
+  # ============================================================
+  # Kafka / Transactional Outbox
+  # ============================================================
+  - name: kafka_pipeline
+    rules:
+      - alert: KafkaOutboxStalled
+        expr: outbox_oldest_event_age_seconds > 30
+        for: 2m
+        labels:
+          severity: critical
+          signal: messaging
+        annotations:
+          summary: "Outbox atascado en {{ $labels.job }}"
+          description: "El evento pendiente más antiguo lleva más de 30 segundos sin publicarse."
+
+      - alert: KafkaOutboxBacklog
+        expr: outbox_pending_events > 100
+        for: 5m
+        labels:
+          severity: warning
+          signal: messaging
+        annotations:
+          summary: "Backlog de outbox en {{ $labels.job }}"
+          description: "{{ $labels.job }} acumula más de 100 eventos pendientes."
+
+      - alert: KafkaDeadLetterReceived
+        expr: increase(kafka_dlq_records_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+          signal: messaging
+        annotations:
+          summary: "Evento enviado a DLQ por {{ $labels.job }}"
+          description: "Se detectó al menos un evento no procesable en los últimos 5 minutos."
+
+      - alert: KafkaConsumerLagHigh
+        expr: kafka_consumer_lag > 100
+        for: 5m
+        labels:
+          severity: warning
+          signal: messaging
+        annotations:
+          summary: "Lag alto en {{ $labels.job }}"
+          description: "La proyección tiene más de 100 eventos pendientes en una partición."

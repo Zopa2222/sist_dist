@@ -9,7 +9,7 @@ Análisis de qué datos almacena cada servicio y cómo se combinan en el gateway
 | **User Service** | Python | MySQL | Gestión de usuarios: registro, login, activación/desactivación |
 | **Roster Service** | Go | MongoDB | Orden de paso, bancas, jueces, CRUD de gimnastas y campeonatos |
 | **Scoring Service** | Go | MongoDB | Registro, modificación y cálculo de puntajes de gimnastas |
-| **Results Service** | Python | MongoDB (solo lectura) | Publicación/privatización de resultados y ranking de campeonato |
+| **Results Service** | Python | MongoDB `results_db` | Proyección de lectura para publicación, rankings y reportes |
 | **Gateway** | Python | — | Orquestador REST→gRPC. Punto de entrada único al backend |
 
 ## 📋 ¿Qué almacena cada servicio?
@@ -76,13 +76,18 @@ No tiene `name`, `club` ni `order`. Cuando scoring responde por proto, esos camp
 - `GET /scores/public` → scoring da puntajes públicos + gateway pide nombre/club al roster ✅
 - `GET /championship/active-gymnast` → scoring da RUT activo + gateway pide nombre/club al roster ✅
 
-### Results Service NO almacena datos propios
+### Results Service almacena una proyección propia
 
-Solo consulta vía gRPC:
-- **Scoring** → puntajes (`GetFinalResults`, `GetPublicResults`)
-- **Roster** → nombres, clubes, categorías (`GetGymnastsByCategory`, `GetCategoriesByChampionship`)
+Results consume eventos Kafka de Roster y Scoring y mantiene una vista
+desnormalizada en `results_db`. Esa base es una proyección reconstruible, no la
+fuente de verdad:
 
-Genera rankings y exportación. No persiste nada.
+- Roster sigue siendo dueño de nombres, clubes, categorías y orden.
+- Scoring sigue siendo dueño de puntajes y visibilidad.
+- Results es dueño del modelo de lectura usado por rankings y exportación.
+
+Las lecturas gRPC directas se conservan como fallback controlado durante la
+migración.
 
 ### User Service NO almacena roles ni bancas
 
@@ -117,10 +122,10 @@ Solo orquesta llamadas gRPC. Nunca escribe directamente en ninguna DB.
 
 1. **Ver jueces con su información completa** → `GET /judges` + `GET /users`
 2. **Ver gimnasta en evaluación** → Gateway llama a scoring (puntajes) + roster (nombre/club)
-3. **Subir Excel de roster** → Gateway llama a scoring (inicializa) + roster (crea gimnastas)
+3. **Subir Excel de roster** → Gateway escribe en Roster; Scoring y Results consumen sus eventos
 4. **Subir Excel de jueces** → Gateway llama a user (registra) + roster (asigna rol/banca)
 5. **Enviar puntaje** → Gateway valida banca en roster, luego guarda puntaje en scoring
-6. **Ver ranking** → Results consulta scoring (puntajes) + roster (nombres) y combina
+6. **Ver ranking** → Results consulta su proyección local alimentada por Kafka
 
 ## Resumen
 
@@ -129,6 +134,6 @@ Solo orquesta llamadas gRPC. Nunca escribe directamente en ninguna DB.
 | Roster sin nombre de juez | ✅ Correcto |
 | Scoring sin nombre/club de gimnasta | ✅ Correcto |
 | User solo con credenciales y nombre | ✅ Correcto |
-| Results solo lee (no persiste) | ✅ Correcto |
-| Gateway combina datos vía gRPC | ✅ Correcto |
+| Results persiste solo su proyección reconstruible | ✅ Correcto |
+| Gateway conserva gRPC para comandos y validaciones fuertes | ✅ Correcto |
 | Cada servicio escribe solo en su DB | ✅ Correcto |

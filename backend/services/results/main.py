@@ -11,7 +11,7 @@ import grpc
 from grpc_health.v1 import health_pb2_grpc
 from prometheus_client import start_http_server
 
-from config import GRPC_PORT
+from config import GRPC_PORT, KAFKA_ENABLED
 from handler import HealthServicer, ResultsServiceServicer
 from metrics import MetricsInterceptor
 from pb import results_pb2_grpc
@@ -34,6 +34,21 @@ def serve():
     threading.Thread(target=start_http_server, args=(9104,), daemon=True).start()
     log.info("Metrics HTTP server on :9104")
 
+    projection_consumer = None
+    projection_thread = None
+    if KAFKA_ENABLED:
+        from messaging.consumer import ProjectionConsumer
+        from projection import ensure_indexes
+
+        ensure_indexes()
+        projection_consumer = ProjectionConsumer()
+        projection_thread = threading.Thread(
+            target=projection_consumer.run,
+            name="results-kafka-projector",
+            daemon=True,
+        )
+        projection_thread.start()
+
     server = grpc.server(
         futures.ThreadPoolExecutor(max_workers=10),
         interceptors=[MetricsInterceptor()],
@@ -52,6 +67,11 @@ def serve():
         server.wait_for_termination()
     except KeyboardInterrupt:
         server.stop(0)
+    finally:
+        if projection_consumer is not None:
+            projection_consumer.stop()
+        if projection_thread is not None:
+            projection_thread.join(timeout=5)
 
 
 if __name__ == "__main__":

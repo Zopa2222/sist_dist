@@ -59,31 +59,32 @@ async def validate_judge_banca(
         raise BackendUnavailableError("roster-service", str(e.code()))
 
 
-async def get_active_gymnast(championship: str, category: str) -> dict | None:
+async def get_active_gymnast(
+    championship: str, category: str, banca: int
+) -> dict | None:
     import scoring_pb2
 
     try:
         resp = _retry_rpc(
             scoring_stub,
-            lambda s: s.GetGymnastDisplay(
-                scoring_pb2.GetGymnastDisplayRequest(
-                    championship=championship,
-                    category=category,
-                ),
+            lambda s: s.GetActiveGymnast(
+                scoring_pb2.GetActiveGymnastRequest(banca=banca),
                 timeout=5,
             ),
             "scoring",
         )
 
-        if resp and resp.gymnast_rut:
+        if (
+            resp
+            and resp.gymnast_rut
+            and resp.championship == championship
+            and resp.category == category
+        ):
             return {
                 "gymnast_rut": resp.gymnast_rut,
-                "db": resp.db,
-                "da": resp.da,
-                "a": list(resp.a),
-                "e": list(resp.e),
-                "descuento": resp.desc,
-                "total": resp.total,
+                "championship": resp.championship,
+                "category": resp.category,
+                "banca": resp.banca,
             }
         return None
 

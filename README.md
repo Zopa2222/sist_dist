@@ -2,12 +2,18 @@
 
 Sistema de microservicios para la gestión de competencias de gimnasia rítmica. Dockerizado y listo para correr localmente.
 
+La comunicación es híbrida: REST/gRPC para comandos y consultas inmediatas, y
+Kafka para propagar eventos de Roster, Scoring y User. Results mantiene una
+proyección propia para rankings y reportes. El diseño y la operación están
+documentados en [PLAN_IMPLEMENTACION_KAFKA.md](PLAN_IMPLEMENTACION_KAFKA.md) y
+[backend/KAFKA_RUNBOOK.md](backend/KAFKA_RUNBOOK.md).
+
 ## Requisitos Previos
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (v20+)
 - [Docker Compose](https://docs.docker.com/compose/) (v2+, viene incluido en Docker Desktop)
 - Puerto **8000** libre (Gateway REST)
-- ~2 GB de RAM disponible para los contenedores
+- ~4 GB de RAM recomendado al ejecutar Kafka y observabilidad
 
 ## Estructura del Proyecto
 
@@ -27,7 +33,17 @@ backend/
 
 ## 1. Configuración de Variables de Entorno
 
-Crear el archivo `backend/.env` con el siguiente contenido:
+Crear el archivo `backend/.env` a partir de la plantilla versionada:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+La plantilla incluye MySQL, MongoDB, Kafka KRaft, la proyección de Results y
+los puertos de observabilidad. Ajustar credenciales y puertos antes de usarla
+fuera del entorno local.
+
+Configuración principal:
 
 ```env
 # ========================================
@@ -91,6 +107,16 @@ MONGO_RETRY_BACKOFF_BASE=500
 # Results Service
 # ========================================
 RESULTS_PORT=50054
+MONGO_INITDB_RESULTS=results_db
+RESULTS_PROJECTION_READS_ENABLED=true
+
+# ========================================
+# Kafka
+# ========================================
+KAFKA_ENABLED=true
+KAFKA_EXTERNAL_PORT=29092
+KAFKA_OUTBOX_POLL_INTERVAL_MS=500
+KAFKA_OUTBOX_BATCH_SIZE=100
 ```
 
 ---
@@ -101,17 +127,17 @@ RESULTS_PORT=50054
 cd backend
 
 # Construir y levantar todos los contenedores
-docker-compose up --build -d
+docker compose up --build -d
 
 # Verificar que todos estén corriendo
-docker-compose ps
+docker compose ps
 ```
 
 Esperar ~30 segundos a que todos los healthchecks pasen. Verificar con:
 
 ```bash
 # Ver logs en tiempo real
-docker-compose logs -f
+docker compose logs -f
 
 # O verificar el health del gateway
 curl http://localhost:8000/health
@@ -143,10 +169,10 @@ curl http://localhost:8000/status
 ### Detener el sistema
 
 ```bash
-docker-compose down
+docker compose down
 
 # Para borrar también los volúmenes (datos):
-docker-compose down -v
+docker compose down -v
 ```
 
 ---

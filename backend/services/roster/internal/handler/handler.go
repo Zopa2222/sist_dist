@@ -52,13 +52,17 @@ func (h *RosterHandler) GetJudgesByChampionship(ctx context.Context, req *pb.Get
 }
 
 func (h *RosterHandler) CreateChampionship(ctx context.Context, req *pb.CreateChampionshipRequest) (*pb.CreateChampionshipResponse, error) {
-	id, err := h.service.CreateChampionship(ctx, req.Name)
+	id, err := h.service.CreateChampionship(ctx, req.Name, req.Date)
 	if err != nil {
 		return nil, err
 	}
 	return &pb.CreateChampionshipResponse{
 		ChampionshipId: id,
 	}, nil
+}
+
+func (h *RosterHandler) ImportRoster(ctx context.Context, req *pb.ImportRosterRequest) (*pb.ImportRosterResponse, error) {
+	return h.service.ImportRoster(ctx, req)
 }
 
 func (h *RosterHandler) GetActiveChampionship(ctx context.Context, req *pb.GetActiveChampionshipRequest) (*pb.GetActiveChampionshipResponse, error) {

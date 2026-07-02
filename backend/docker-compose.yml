@@ -25,6 +25,7 @@ services:
   roster-db:
     image: mongo:7.0
     container_name: roster-db
+    command: ["mongod", "--replSet", "roster-rs", "--bind_ip_all"]
     environment:
       MONGO_INITDB_DATABASE: ${MONGO_INITDB_ROSTER:-roster_db}
     ports:
@@ -39,9 +40,29 @@ services:
       timeout: 5s
       retries: 5
 
+  roster-db-init:
+    image: mongo:7.0
+    container_name: roster-db-init
+    restart: "no"
+    depends_on:
+      roster-db:
+        condition: service_healthy
+    networks:
+      - internal-network
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        mongosh --host roster-db:27017 --quiet --eval '
+          try { rs.status() }
+          catch (e) {
+            rs.initiate({_id: "roster-rs", members: [{_id: 0, host: "roster-db:27017"}]})
+          }'
+
   scoring-db:
     image: mongo:7.0
     container_name: scoring-db
+    command: ["mongod", "--replSet", "scoring-rs", "--bind_ip_all"]
     environment:
       MONGO_INITDB_DATABASE: ${MONGO_INITDB_SCORING:-scoring_db}
     ports:
@@ -56,6 +77,135 @@ services:
       timeout: 5s
       retries: 5
 
+  scoring-db-init:
+    image: mongo:7.0
+    container_name: scoring-db-init
+    restart: "no"
+    depends_on:
+      scoring-db:
+        condition: service_healthy
+    networks:
+      - internal-network
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        mongosh --host scoring-db:27017 --quiet --eval '
+          try { rs.status() }
+          catch (e) {
+            rs.initiate({_id: "scoring-rs", members: [{_id: 0, host: "scoring-db:27017"}]})
+          }'
+
+  results-db:
+    image: mongo:7.0
+    container_name: results-db
+    command: ["mongod", "--replSet", "results-rs", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_RESULTS:-results_db}
+    ports:
+      - "27019:27017"
+    volumes:
+      - results-db-data:/data/db
+    networks:
+      - internal-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  results-db-init:
+    image: mongo:7.0
+    container_name: results-db-init
+    restart: "no"
+    depends_on:
+      results-db:
+        condition: service_healthy
+    networks:
+      - internal-network
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        mongosh --host results-db:27017 --quiet --eval '
+          try { rs.status() }
+          catch (e) {
+            rs.initiate({_id: "results-rs", members: [{_id: 0, host: "results-db:27017"}]})
+          }'
+
+  # ============================================
+  # Event streaming (Kafka en modo KRaft)
+  # ============================================
+  kafka:
+    image: apache/kafka:4.3.0
+    container_name: gimnasia-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "${KAFKA_EXTERNAL_PORT:-29092}:29092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - internal-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:4.3.0
+    container_name: gimnasia-kafka-init
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - internal-network
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        create_topic() {
+          topic="$$1"
+          retention="$$2"
+          /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:9092 \
+            --create --if-not-exists \
+            --topic "$$topic" \
+            --partitions 1 \
+            --replication-factor 1
+          /opt/kafka/bin/kafka-configs.sh \
+            --bootstrap-server kafka:9092 \
+            --entity-type topics \
+            --entity-name "$$topic" \
+            --alter \
+            --add-config "retention.ms=$$retention,cleanup.policy=delete"
+        }
+        create_topic gimnasia.user.events.v1 7776000000
+        create_topic gimnasia.roster.events.v1 15552000000
+        create_topic gimnasia.scoring.events.v1 31536000000
+        create_topic gimnasia.user.events.v1.dlq 2592000000
+        create_topic gimnasia.roster.events.v1.dlq 2592000000
+        create_topic gimnasia.scoring.events.v1.dlq 2592000000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
 
 
   # ============================================
@@ -118,6 +268,10 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       OTEL_SERVICE_NAME: user-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_OUTBOX_POLL_INTERVAL_MS: ${KAFKA_OUTBOX_POLL_INTERVAL_MS:-500}
+      KAFKA_OUTBOX_BATCH_SIZE: ${KAFKA_OUTBOX_BATCH_SIZE:-100}
     ports:
       - "${USER_PORT:-8001}:8001"
       - "${USER_GRPC_PORT:-50055}:50055"
@@ -126,6 +280,8 @@ services:
     depends_on:
       user-db:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
       interval: 30s
@@ -143,6 +299,11 @@ services:
       DB_HOST: roster-db
       DB_PORT: ${MONGO_PORT:-27017}
       DB_NAME: ${MONGO_INITDB_ROSTER:-roster_db}
+      DB_REPLICA_SET: roster-rs
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_OUTBOX_POLL_INTERVAL_MS: ${KAFKA_OUTBOX_POLL_INTERVAL_MS:-500}
+      KAFKA_OUTBOX_BATCH_SIZE: ${KAFKA_OUTBOX_BATCH_SIZE:-100}
       OTEL_SERVICE_NAME: roster-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
@@ -151,8 +312,10 @@ services:
     networks:
       - internal-network
     depends_on:
-      roster-db:
-        condition: service_healthy
+      roster-db-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost ${ROSTER_PORT:-8002} || exit 1"]
       interval: 30s
@@ -170,9 +333,14 @@ services:
       DB_HOST: ${SCORING_DB_HOST:-scoring-db}
       DB_PORT: ${MONGO_PORT:-27017}
       DB_NAME: ${MONGO_INITDB_SCORING:-scoring_db}
+      DB_REPLICA_SET: scoring-rs
       MONGO_CONNECT_TIMEOUT: ${MONGO_CONNECT_TIMEOUT:-10}
       MONGO_MAX_RETRIES: ${MONGO_MAX_RETRIES:-3}
       MONGO_RETRY_BACKOFF_BASE: ${MONGO_RETRY_BACKOFF_BASE:-100}
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_OUTBOX_POLL_INTERVAL_MS: ${KAFKA_OUTBOX_POLL_INTERVAL_MS:-500}
+      KAFKA_OUTBOX_BATCH_SIZE: ${KAFKA_OUTBOX_BATCH_SIZE:-100}
       OTEL_SERVICE_NAME: scoring-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
@@ -181,8 +349,10 @@ services:
     networks:
       - internal-network
     depends_on:
-      scoring-db:
-        condition: service_healthy
+      scoring-db-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost ${SCORING_PORT:-8003} || exit 1"]
       interval: 30s
@@ -201,6 +371,10 @@ services:
       SCORING_SERVICE_PORT: ${SCORING_GRPC_PORT:-8003}
       ROSTER_SERVICE_HOST: roster-service
       ROSTER_SERVICE_PORT: ${ROSTER_GRPC_PORT:-8002}
+      RESULTS_DB_URI: mongodb://results-db:27017/?replicaSet=results-rs
+      RESULTS_DB_NAME: ${MONGO_INITDB_RESULTS:-results_db}
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OTEL_SERVICE_NAME: results-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
@@ -213,6 +387,10 @@ services:
         condition: service_started
       roster-service:
         condition: service_started
+      results-db-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import grpc; ch=grpc.insecure_channel('localhost:${RESULTS_PORT:-50054}'); grpc.channel_ready_future(ch).result(timeout=5); print('ok')\""]
       interval: 30s
@@ -340,6 +518,8 @@ volumes:
   user-db-data:
   roster-db-data:
   scoring-db-data:
+  results-db-data:
+  kafka-data:
   prometheus-data:
   grafana-data:
   loki-data:

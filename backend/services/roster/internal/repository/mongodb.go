@@ -6,10 +6,13 @@ import (
 	"log"
 	"time"
 
+	"roster-service/internal/events"
+	"roster-service/internal/messaging"
 	pb "roster-service/pb"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 type mongoRepository struct {
@@ -55,23 +58,195 @@ func (r *mongoRepository) withRetry(ctx context.Context, operation func() error)
 
 // --- Campeonatos ---
 
-func (r *mongoRepository) CreateChampionship(ctx context.Context, name string) (string, error) {
-	var id string
-	err := r.withRetry(ctx, func() error {
+func (r *mongoRepository) CreateChampionship(ctx context.Context, name, date string) (string, error) {
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		name,
+		"gimnasia.roster.championship-created",
+		"championship",
+		name,
+		&events.ChampionshipCreated{ChampionshipId: name, Name: name, Date: date},
+	)
+	if err != nil {
+		return "", err
+	}
+
+	err = r.runTransaction(ctx, func(sc mongo.SessionContext) error {
 		collection := r.db.Collection("championships")
-		doc := bson.M{
-			"name":       name,
-			"created_at": time.Now(),
-			"active":     true,
+		if _, err := collection.UpdateMany(sc, bson.M{"active": true}, bson.M{"$set": bson.M{"active": false}}); err != nil {
+			return err
 		}
-		result, err := collection.InsertOne(ctx, doc)
+		_, err := collection.UpdateOne(
+			sc,
+			bson.M{"name": name},
+			bson.M{
+				"$set":         bson.M{"date": date, "active": true, "updated_at": time.Now().UTC()},
+				"$setOnInsert": bson.M{"created_at": time.Now().UTC()},
+			},
+			options.Update().SetUpsert(true),
+		)
 		if err != nil {
 			return err
 		}
-		id = fmt.Sprintf("%v", result.InsertedID)
-		return nil
+		return messaging.InsertOutbox(sc, r.db, event)
 	})
-	return id, err
+	return name, err
+}
+
+func (r *mongoRepository) ImportRoster(ctx context.Context, req *pb.ImportRosterRequest) (*pb.ImportRosterResponse, error) {
+	if req.ImportId == "" || req.Name == "" {
+		return nil, fmt.Errorf("import_id and name are required")
+	}
+
+	var previous struct {
+		ChampionshipID string `bson:"championship_id"`
+		Imported       int32  `bson:"imported"`
+	}
+	err := r.db.Collection("import_operations").FindOne(ctx, bson.M{"import_id": req.ImportId}).Decode(&previous)
+	if err == nil {
+		return &pb.ImportRosterResponse{
+			ChampionshipId: previous.ChampionshipID,
+			Imported:       previous.Imported,
+			Replayed:       true,
+		}, nil
+	}
+	if err != mongo.ErrNoDocuments {
+		return nil, err
+	}
+
+	for _, gymnast := range req.Gymnasts {
+		if gymnast.Category == "" {
+			return nil, fmt.Errorf("category is required for gymnast %s", gymnast.GymnastRut)
+		}
+		_, err := r.client.Database(req.Name).Collection(gymnast.Category).Indexes().CreateOne(
+			ctx,
+			mongo.IndexModel{
+				Keys:    bson.D{{Key: "gymnast_rut", Value: 1}},
+				Options: options.Index().SetUnique(true),
+			},
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	championshipEvent, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		req.Name,
+		"gimnasia.roster.championship-created",
+		"championship",
+		req.Name,
+		&events.ChampionshipCreated{ChampionshipId: req.Name, Name: req.Name, Date: req.Date},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	gymnastEvents := make([]messaging.OutboxEvent, 0, len(req.Gymnasts))
+	for _, gymnast := range req.Gymnasts {
+		event, err := messaging.NewOutboxEvent(
+			ctx,
+			"roster-service",
+			messaging.RosterTopic,
+			req.Name,
+			"gimnasia.roster.gymnast-upserted",
+			"gymnast",
+			req.Name+":"+gymnast.Category+":"+gymnast.GymnastRut,
+			&events.GymnastUpserted{
+				ChampionshipId: req.Name,
+				Category:       gymnast.Category,
+				GymnastRut:     gymnast.GymnastRut,
+				GymnastName:    gymnast.GymnastName,
+				Club:           gymnast.Club,
+				Order:          gymnast.Order,
+			},
+		)
+		if err != nil {
+			return nil, err
+		}
+		gymnastEvents = append(gymnastEvents, event)
+	}
+	completedEvent, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		req.Name,
+		"gimnasia.roster.roster-import-completed",
+		"championship",
+		req.Name,
+		&events.RosterImportCompleted{
+			ChampionshipId: req.Name,
+			ImportId:       req.ImportId,
+			Imported:       int32(len(req.Gymnasts)),
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.runTransaction(ctx, func(sc mongo.SessionContext) error {
+		championships := r.db.Collection("championships")
+		if _, err := championships.UpdateMany(sc, bson.M{"active": true}, bson.M{"$set": bson.M{"active": false}}); err != nil {
+			return err
+		}
+		if _, err := championships.UpdateOne(
+			sc,
+			bson.M{"name": req.Name},
+			bson.M{
+				"$set":         bson.M{"date": req.Date, "active": true, "updated_at": time.Now().UTC()},
+				"$setOnInsert": bson.M{"created_at": time.Now().UTC()},
+			},
+			options.Update().SetUpsert(true),
+		); err != nil {
+			return err
+		}
+		if err := messaging.InsertOutbox(sc, r.db, championshipEvent); err != nil {
+			return err
+		}
+
+		for index, gymnast := range req.Gymnasts {
+			collection := r.client.Database(req.Name).Collection(gymnast.Category)
+			if _, err := collection.UpdateOne(
+				sc,
+				bson.M{"gymnast_rut": gymnast.GymnastRut},
+				bson.M{"$set": bson.M{
+					"gymnast_name": gymnast.GymnastName,
+					"club":         gymnast.Club,
+					"order":        gymnast.Order,
+				}},
+				options.Update().SetUpsert(true),
+			); err != nil {
+				return err
+			}
+			if err := messaging.InsertOutbox(sc, r.db, gymnastEvents[index]); err != nil {
+				return err
+			}
+		}
+
+		if _, err := r.db.Collection("import_operations").InsertOne(sc, bson.M{
+			"import_id":       req.ImportId,
+			"championship_id": req.Name,
+			"imported":        int32(len(req.Gymnasts)),
+			"created_at":      time.Now().UTC(),
+		}); err != nil {
+			return err
+		}
+		return messaging.InsertOutbox(sc, r.db, completedEvent)
+	})
+	if mongo.IsDuplicateKeyError(err) {
+		return r.ImportRoster(ctx, req)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ImportRosterResponse{
+		ChampionshipId: req.Name,
+		Imported:       int32(len(req.Gymnasts)),
+	}, nil
 }
 
 func (r *mongoRepository) GetActiveChampionship(ctx context.Context) (*pb.GetActiveChampionshipResponse, error) {
@@ -85,10 +260,11 @@ func (r *mongoRepository) GetActiveChampionship(ctx context.Context) (*pb.GetAct
 		}
 
 		name, _ := championship["name"].(string)
+		date, _ := championship["date"].(string)
 		resp = &pb.GetActiveChampionshipResponse{
 			ChampionshipId: name,
 			Name:           name,
-			Date:           time.Now().Format("2006-01-02"),
+			Date:           date,
 			Categories:     []string{},
 		}
 		return nil
@@ -99,21 +275,67 @@ func (r *mongoRepository) GetActiveChampionship(ctx context.Context) (*pb.GetAct
 // --- Gimnastas ---
 
 func (r *mongoRepository) CreateGymnast(ctx context.Context, req *pb.CreateGymnastRequest) error {
-	return r.withRetry(ctx, func() error {
-		collection := r.client.Database(req.ChampionshipId).Collection(req.Category)
-		doc := bson.M{
-			"gymnast_rut":  req.GymnastRut,
-			"gymnast_name": req.GymnastName,
-			"club":         req.Club,
-			"order":        req.Order,
-		}
-		_, err := collection.InsertOne(ctx, doc)
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		req.ChampionshipId,
+		"gimnasia.roster.gymnast-upserted",
+		"gymnast",
+		req.ChampionshipId+":"+req.Category+":"+req.GymnastRut,
+		&events.GymnastUpserted{
+			ChampionshipId: req.ChampionshipId,
+			Category:       req.Category,
+			GymnastRut:     req.GymnastRut,
+			GymnastName:    req.GymnastName,
+			Club:           req.Club,
+			Order:          req.Order,
+		},
+	)
+	if err != nil {
 		return err
+	}
+	return r.runTransaction(ctx, func(sc mongo.SessionContext) error {
+		collection := r.client.Database(req.ChampionshipId).Collection(req.Category)
+		_, err := collection.UpdateOne(
+			sc,
+			bson.M{"gymnast_rut": req.GymnastRut},
+			bson.M{"$set": bson.M{
+				"gymnast_name": req.GymnastName,
+				"club":         req.Club,
+				"order":        req.Order,
+			}},
+			options.Update().SetUpsert(true),
+		)
+		if err != nil {
+			return err
+		}
+		return messaging.InsertOutbox(sc, r.db, event)
 	})
 }
 
 func (r *mongoRepository) UpdateGymnast(ctx context.Context, req *pb.UpdateGymnastRequest) error {
-	return r.withRetry(ctx, func() error {
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		req.ChampionshipId,
+		"gimnasia.roster.gymnast-upserted",
+		"gymnast",
+		req.ChampionshipId+":"+req.Category+":"+req.GymnastRut,
+		&events.GymnastUpserted{
+			ChampionshipId: req.ChampionshipId,
+			Category:       req.Category,
+			GymnastRut:     req.GymnastRut,
+			GymnastName:    req.GymnastName,
+			Club:           req.Club,
+			Order:          req.Order,
+		},
+	)
+	if err != nil {
+		return err
+	}
+	return r.runTransaction(ctx, func(sc mongo.SessionContext) error {
 		collection := r.client.Database(req.ChampionshipId).Collection(req.Category)
 		filter := bson.M{
 			"gymnast_rut": req.GymnastRut,
@@ -125,15 +347,30 @@ func (r *mongoRepository) UpdateGymnast(ctx context.Context, req *pb.UpdateGymna
 				"order":        req.Order,
 			},
 		}
-		_, err := collection.UpdateOne(ctx, filter, update)
-		return err
+		if _, err := collection.UpdateOne(sc, filter, update, options.Update().SetUpsert(true)); err != nil {
+			return err
+		}
+		return messaging.InsertOutbox(sc, r.db, event)
 	})
 }
 
 func (r *mongoRepository) DeleteGymnast(ctx context.Context, rut, championshipID string) error {
-	return r.withRetry(ctx, func() error {
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		championshipID,
+		"gimnasia.roster.gymnast-removed",
+		"gymnast",
+		championshipID+":"+rut,
+		&events.GymnastRemoved{ChampionshipId: championshipID, GymnastRut: rut},
+	)
+	if err != nil {
+		return err
+	}
+	return r.runTransaction(ctx, func(sc mongo.SessionContext) error {
 		db := r.client.Database(championshipID)
-		collections, err := db.ListCollectionNames(ctx, bson.M{})
+		collections, err := db.ListCollectionNames(sc, bson.M{})
 		if err != nil {
 			return err
 		}
@@ -142,12 +379,12 @@ func (r *mongoRepository) DeleteGymnast(ctx context.Context, rut, championshipID
 			if collName == "jueces" {
 				continue
 			}
-			result, err := db.Collection(collName).DeleteOne(ctx, bson.M{"gymnast_rut": rut})
+			result, err := db.Collection(collName).DeleteOne(sc, bson.M{"gymnast_rut": rut})
 			if err != nil {
 				return err
 			}
 			if result.DeletedCount > 0 {
-				return nil
+				return messaging.InsertOutbox(sc, r.db, event)
 			}
 		}
 		return nil
@@ -205,43 +442,72 @@ func (r *mongoRepository) GetCategoriesByChampionship(ctx context.Context, champ
 // --- Jueces ---
 
 func (r *mongoRepository) CreateJudge(ctx context.Context, req *pb.CreateJudgeRequest) error {
-	return r.withRetry(ctx, func() error {
-		collection := r.client.Database(req.ChampionshipId).Collection("jueces")
-		doc := bson.M{
-			"rut":   req.Rut,
-			"rol":   req.Rol,
-			"banca": req.Banca,
-		}
-		_, err := collection.InsertOne(ctx, doc)
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		req.ChampionshipId,
+		"gimnasia.roster.judge-assignment-changed",
+		"judge-assignment",
+		req.ChampionshipId+":"+req.Rut,
+		&events.JudgeAssignmentChanged{
+			ChampionshipId: req.ChampionshipId,
+			JudgeRut:       req.Rut,
+			Role:           req.Rol,
+			Banca:          req.Banca,
+		},
+	)
+	if err != nil {
 		return err
+	}
+	return r.runTransaction(ctx, func(sc mongo.SessionContext) error {
+		collection := r.client.Database(req.ChampionshipId).Collection("jueces")
+		_, err := collection.UpdateOne(
+			sc,
+			bson.M{"rut": req.Rut},
+			bson.M{"$set": bson.M{"rol": req.Rol, "banca": req.Banca}},
+			options.Update().SetUpsert(true),
+		)
+		if err != nil {
+			return err
+		}
+		return messaging.InsertOutbox(sc, r.db, event)
 	})
 }
 
 func (r *mongoRepository) UpdateJudge(ctx context.Context, req *pb.UpdateJudgeRequest) error {
-	return r.withRetry(ctx, func() error {
-		collection := r.client.Database(req.ChampionshipId).Collection("jueces")
-		filter := bson.M{
-			"rut": req.JudgeRut,
-		}
-		update := bson.M{
-			"$set": bson.M{
-				"rol":   req.Rol,
-				"banca": req.Banca,
-			},
-		}
-		_, err := collection.UpdateOne(ctx, filter, update)
-		return err
+	return r.CreateJudge(ctx, &pb.CreateJudgeRequest{
+		Rut: req.JudgeRut, Rol: req.Rol, Banca: req.Banca, ChampionshipId: req.ChampionshipId,
 	})
 }
 
 func (r *mongoRepository) DeleteJudge(ctx context.Context, rut, championshipID string) error {
-	return r.withRetry(ctx, func() error {
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"roster-service",
+		messaging.RosterTopic,
+		championshipID,
+		"gimnasia.roster.judge-assignment-removed",
+		"judge-assignment",
+		championshipID+":"+rut,
+		&events.JudgeAssignmentRemoved{
+			ChampionshipId: championshipID,
+			JudgeRut:       rut,
+		},
+	)
+	if err != nil {
+		return err
+	}
+	return r.runTransaction(ctx, func(sc mongo.SessionContext) error {
 		collection := r.client.Database(championshipID).Collection("jueces")
 		filter := bson.M{
 			"rut": rut,
 		}
-		_, err := collection.DeleteOne(ctx, filter)
-		return err
+		result, err := collection.DeleteOne(sc, filter)
+		if err != nil || result.DeletedCount == 0 {
+			return err
+		}
+		return messaging.InsertOutbox(sc, r.db, event)
 	})
 }
 
@@ -316,6 +582,24 @@ func (r *mongoRepository) Ping(ctx context.Context) error {
 }
 
 // --- Helpers ---
+
+func (r *mongoRepository) runTransaction(ctx context.Context, operation func(mongo.SessionContext) error) error {
+	session, err := r.client.StartSession()
+	if err != nil {
+		return err
+	}
+	defer session.EndSession(ctx)
+
+	return r.withRetry(ctx, func() error {
+		_, err := session.WithTransaction(ctx, func(sc mongo.SessionContext) (interface{}, error) {
+			if err := operation(sc); err != nil {
+				return nil, err
+			}
+			return nil, nil
+		})
+		return err
+	})
+}
 
 func getString(doc bson.M, key string) string {
 	val, ok := doc[key].(string)

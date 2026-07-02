@@ -98,11 +98,42 @@ message StoreScoreRequest {
   string gymnast_rut  = 3;
   string role         = 4;   // "db", "da", "a", "e", "desc"
   double puntaje      = 5;
+  string idempotency_key = 6;
+  string judge_rut       = 7;
 }
 
 message StoreScoreResponse {
   bool         ok            = 1;
   ScoreSummary score_summary = 2;
+}
+
+message GetRosterImportStatusRequest {
+  string import_id = 1;
+}
+
+message GetRosterImportStatusResponse {
+  bool   ready = 1;
+  int32  imported = 2;
+  string championship = 3;
+}
+
+message SubmitScorecardRequest {
+  string          championship  = 1;
+  string          category      = 2;
+  string          gymnast_rut   = 3;
+  string          judge_rut     = 4;
+  double          db            = 5;
+  double          da            = 6;
+  repeated double a             = 7;
+  repeated double e             = 8;
+  double          desc          = 9;
+  string          idempotency_key = 10;
+}
+
+message SubmitScorecardResponse {
+  bool         ok            = 1;
+  ScoreSummary score_summary = 2;
+  bool         replayed      = 3;
 }
 
 // =============================================================================
@@ -116,6 +147,7 @@ message UpdateScoreRequest {
   string role         = 4;   // "db", "da", "a", "e", "desc"
   int32  index        = 5;   // index for repeated fields (A or E)
   double puntaje      = 6;
+  string idempotency_key = 7;
 }
 
 message UpdateScoreResponse {
@@ -161,6 +193,7 @@ message SetGymnastDisplayRequest {
   string championship = 1;
   string category     = 2;
   string gymnast_rut  = 3;
+  int32  banca        = 4;
 }
 
 message SetGymnastDisplayResponse {
@@ -180,6 +213,8 @@ message GetActiveGymnastResponse {
   string name        = 2;
   string club        = 3;
   string category    = 4;
+  string championship = 5;
+  int32  banca         = 6;
 }
 
 // =============================================================================
@@ -249,7 +284,9 @@ message GetCategoryRankingResponse {
 
 service ScoringService {
   rpc InitializeChampionship(InitializeChampionshipRequest) returns (InitializeChampionshipResponse);
+  rpc GetRosterImportStatus(GetRosterImportStatusRequest) returns (GetRosterImportStatusResponse);
   rpc StoreScore(StoreScoreRequest) returns (StoreScoreResponse);
+  rpc SubmitScorecard(SubmitScorecardRequest) returns (SubmitScorecardResponse);
   rpc UpdateScore(UpdateScoreRequest) returns (UpdateScoreResponse);
   rpc GetFinalResults(GetFinalResultsRequest) returns (GetFinalResultsResponse);
   rpc GetGymnastDisplay(GetGymnastDisplayRequest) returns (GetGymnastDisplayResponse);

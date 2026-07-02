@@ -6,6 +6,8 @@ from sqlalchemy.exc import IntegrityError
 
 from config import settings
 from models import User
+from messaging import events_pb2
+from messaging.outbox import build_event
 from repository import UserRepository
 
 
@@ -22,7 +24,6 @@ class UserService:
 
         username = self._generate_username(nombre)
         plain_password = self._generate_initial_password(nombre, rut)
-        password_hash = self._hash_password(plain_password)
 
         user = self.repository.get_by_rut(rut)
         if user is None:
@@ -32,22 +33,57 @@ class UserService:
                 brevet=brevet,
                 status=True,
                 username=username,
-                password=password_hash,
+                password=self._hash_password(plain_password),
             )
         else:
+            if (
+                user.nombreJuez == nombre
+                and user.brevet == brevet
+                and user.status is True
+                and user.username == username
+            ):
+                return user, plain_password
             user.nombreJuez = nombre
             user.brevet = brevet
             user.status = True
             user.username = username
-            user.password = password_hash
+            # Reimporting a roster must not reset an existing judge's password.
 
         try:
-            return self.repository.save(user), plain_password
+            saved = self.repository.save(user)
+            self.repository.session.add(
+                build_event(
+                    "gimnasia.user.user-registered",
+                    saved.rutJuez,
+                    events_pb2.UserRegistered(
+                        rut=saved.rutJuez,
+                        name=saved.nombreJuez,
+                        brevet=saved.brevet,
+                        username=saved.username,
+                        active=saved.status,
+                    ),
+                )
+            )
+            self.repository.session.commit()
+            self.repository.session.refresh(saved)
+            return saved, plain_password
         except IntegrityError as exc:
+            self.repository.session.rollback()
             raise ValueError("username already exists for another user") from exc
 
     def deactivate_all_users(self):
-        return self.repository.deactivate_all()
+        users = [user for user in self.repository.list_all() if user.status]
+        affected = self.repository.deactivate_all()
+        for user in users:
+            self.repository.session.add(
+                build_event(
+                    "gimnasia.user.user-status-changed",
+                    user.rutJuez,
+                    events_pb2.UserStatusChanged(rut=user.rutJuez, active=False),
+                )
+            )
+        self.repository.session.commit()
+        return affected
 
     def ensure_admin_user(self):
         values = settings.admin_values
@@ -76,7 +112,23 @@ class UserService:
             username=configured["username"].lower(),
             password=self._hash_password(configured["password"]),
         )
-        return self.repository.save(admin)
+        saved = self.repository.save(admin)
+        self.repository.session.add(
+            build_event(
+                "gimnasia.user.user-registered",
+                saved.rutJuez,
+                events_pb2.UserRegistered(
+                    rut=saved.rutJuez,
+                    name=saved.nombreJuez,
+                    brevet=saved.brevet,
+                    username=saved.username,
+                    active=saved.status,
+                ),
+            )
+        )
+        self.repository.session.commit()
+        self.repository.session.refresh(saved)
+        return saved
 
     def login(self, username: str, password: str):
         user = self.repository.get_by_username(username.strip().lower())
@@ -93,7 +145,20 @@ class UserService:
         return self.repository.list_all()
 
     def set_user_status(self, rut: str, status: bool):
-        return self.repository.set_status(rut.strip(), status)
+        rut = rut.strip()
+        changed = self.repository.set_status(rut, status)
+        if not changed:
+            self.repository.session.rollback()
+            return False
+        self.repository.session.add(
+            build_event(
+                "gimnasia.user.user-status-changed",
+                rut,
+                events_pb2.UserStatusChanged(rut=rut, active=status),
+            )
+        )
+        self.repository.session.commit()
+        return True
 
     @staticmethod
     def _generate_username(nombre: str):

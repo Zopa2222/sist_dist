@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"scoring-service/internal/config"
+	"scoring-service/internal/events"
+	"scoring-service/internal/messaging"
 	"scoring-service/internal/model"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -116,29 +118,132 @@ func (r *Repository) InitializeChampionship(ctx context.Context, championship st
 		collection := championshipDB.Collection(catName)
 
 		indexModel := mongo.IndexModel{
-			Keys: bson.D{{Key: "gymnast_rut", Value: 1}},
+			Keys:    bson.D{{Key: "gymnast_rut", Value: 1}},
+			Options: options.Index().SetUnique(true),
 		}
 		_, err := collection.Indexes().CreateOne(ctx, indexModel)
 		if err != nil {
 			log.Printf("[REPO] Error creating index for %s: %v", catName, err)
 		}
 
-		docs := make([]interface{}, len(gymnasts))
-		for i, g := range gymnasts {
-			docs[i] = g
-		}
-
-		if len(docs) > 0 {
+		for _, gymnast := range gymnasts {
 			err = r.withRetry(ctx, func() error {
-				_, err := collection.InsertMany(ctx, docs)
+				_, err := collection.UpdateOne(
+					ctx,
+					bson.M{"gymnast_rut": gymnast.GymnastRut},
+					bson.M{"$setOnInsert": gymnast},
+					options.Update().SetUpsert(true),
+				)
 				return err
 			})
 			if err != nil {
-				log.Printf("[REPO] Error inserting gymnasts for %s: %v", catName, err)
+				return err
 			}
 		}
 	}
 	return nil
+}
+
+func (r *Repository) GetRosterImportStatus(ctx context.Context, importID string) (bool, int32, string, error) {
+	var doc struct {
+		Ready          bool   `bson:"ready"`
+		Imported       int32  `bson:"imported"`
+		ChampionshipID string `bson:"championship_id"`
+	}
+	err := r.scoringDB.Collection("roster_imports").
+		FindOne(ctx, bson.M{"import_id": importID}).
+		Decode(&doc)
+	if err == mongo.ErrNoDocuments {
+		return false, 0, "", nil
+	}
+	return doc.Ready, doc.Imported, doc.ChampionshipID, err
+}
+
+// SubmitScorecard atomically stores the complete scorecard, records the
+// idempotency key, and appends the integration event to the outbox.
+func (r *Repository) SubmitScorecard(
+	ctx context.Context,
+	championship string,
+	category string,
+	gymnastRut string,
+	db float64,
+	da float64,
+	a []float64,
+	e []float64,
+	desc float64,
+	total float64,
+	idempotencyKey string,
+) (*model.GymnastDocument, bool, error) {
+	if idempotencyKey == "" {
+		return nil, false, fmt.Errorf("idempotency key is required")
+	}
+
+	aggregateID := championship + ":" + category + ":" + gymnastRut
+	outboxEvent, err := messaging.NewOutboxEvent(
+		ctx,
+		"scoring-service",
+		messaging.ScoringTopic,
+		aggregateID,
+		"gimnasia.scoring.scorecard-updated",
+		"scorecard",
+		aggregateID,
+		&events.ScorecardUpdated{
+			ChampionshipId: championship,
+			Category:       category,
+			GymnastRut:     gymnastRut,
+			Db:             db,
+			Da:             da,
+			A:              a,
+			E:              e,
+			Deduction:      desc,
+			Total:          total,
+		},
+	)
+	if err != nil {
+		return nil, false, err
+	}
+
+	var result model.GymnastDocument
+	replayed := false
+	err = r.runTransaction(ctx, func(sc mongo.SessionContext) error {
+		commands := r.scoringDB.Collection("processed_commands")
+		err := commands.FindOne(sc, bson.M{"idempotency_key": idempotencyKey}).Err()
+		if err == nil {
+			replayed = true
+			return r.client.Database(championship).Collection(category).
+				FindOne(sc, bson.M{"gymnast_rut": gymnastRut}).Decode(&result)
+		}
+		if err != mongo.ErrNoDocuments {
+			return err
+		}
+
+		collection := r.client.Database(championship).Collection(category)
+		update := bson.M{"$set": bson.M{
+			"db": db, "da": da, "a": a, "e": e, "desc": desc, "total": total,
+		}}
+		err = collection.FindOneAndUpdate(
+			sc,
+			bson.M{"gymnast_rut": gymnastRut},
+			update,
+			options.FindOneAndUpdate().SetReturnDocument(options.After),
+		).Decode(&result)
+		if err != nil {
+			return err
+		}
+		if err := messaging.InsertOutbox(sc, r.scoringDB, outboxEvent); err != nil {
+			return err
+		}
+		_, err = commands.InsertOne(sc, bson.M{
+			"idempotency_key": idempotencyKey,
+			"aggregate_id":    aggregateID,
+			"created_at":      time.Now().UTC(),
+		})
+		return err
+	})
+	if mongo.IsDuplicateKeyError(err) {
+		return r.SubmitScorecard(ctx, championship, category, gymnastRut, db, da, a, e, desc, total, idempotencyKey)
+	}
+	return &result, replayed, err
 }
 
 // StoreScore updates a score field for a gymnast.
@@ -239,15 +344,40 @@ func (r *Repository) UpdateTotal(ctx context.Context, championship, category, gy
 // SetGymnastDisplay sets the active gymnast in global_db.
 func (r *Repository) SetGymnastDisplay(ctx context.Context, gymnastRut, category, championship string, banca int32) error {
 	collection := r.client.Database("global_db").Collection("gimnasta_activa")
-	return r.withRetry(ctx, func() error {
-		_, err := collection.UpdateOne(ctx,
+	aggregateID := fmt.Sprintf("%s:%d", championship, banca)
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"scoring-service",
+		messaging.ScoringTopic,
+		aggregateID,
+		"gimnasia.scoring.active-gymnast-changed",
+		"active-gymnast",
+		aggregateID,
+		&events.ActiveGymnastChanged{
+			ChampionshipId: championship,
+			Category:       category,
+			GymnastRut:     gymnastRut,
+			Banca:          banca,
+		},
+	)
+	if err != nil {
+		return err
+	}
+	return r.runTransaction(ctx, func(sc mongo.SessionContext) error {
+		_, err := collection.UpdateOne(sc,
 			bson.M{"_id": banca},
 			bson.M{"$set": bson.M{
-				"rut":        gymnastRut,
-				"updated_at": time.Now().Format(time.RFC3339),
+				"rut":          gymnastRut,
+				"championship": championship,
+				"category":     category,
+				"banca":        banca,
+				"updated_at":   time.Now().UTC().Format(time.RFC3339Nano),
 			}},
 			options.Update().SetUpsert(true))
-		return err
+		if err != nil {
+			return err
+		}
+		return messaging.InsertOutbox(sc, r.scoringDB, event)
 	})
 }
 
@@ -257,7 +387,7 @@ func (r *Repository) GetActiveGymnastByCategory(ctx context.Context, category st
 	var doc model.GymnastActive
 
 	err := r.withRetry(ctx, func() error {
-		return collection.FindOne(ctx, bson.M{}).Decode(&doc)
+		return collection.FindOne(ctx, bson.M{"category": category}).Decode(&doc)
 	})
 	if err != nil {
 		return nil, err
@@ -281,63 +411,34 @@ func (r *Repository) GetActiveGymnastByBanca(ctx context.Context, banca int32) (
 
 // SetPublicGymnast marks a gymnast as public.
 func (r *Repository) SetPublicGymnast(ctx context.Context, championship, category, gymnastRut string) (string, error) {
-	collection := r.scoringDB.Collection("public_gymnasts")
-	now := time.Now().Format(time.RFC3339)
-
-	err := r.withRetry(ctx, func() error {
-		_, err := collection.UpdateOne(ctx,
-			bson.M{"championship": championship, "category": category, "rut": gymnastRut},
-			bson.M{"$set": bson.M{
-				"championship": championship,
-				"category":     category,
-				"rut":          gymnastRut,
-				"is_public":    true,
-				"updated_at":   now,
-			}},
-			options.Update().SetUpsert(true))
-		return err
-	})
-	return now, err
+	return r.setGymnastVisibility(ctx, championship, category, gymnastRut, true)
 }
 
 // SetPrivateGymnast marks a gymnast as private.
 func (r *Repository) SetPrivateGymnast(ctx context.Context, championship, category, gymnastRut string) (string, error) {
-	collection := r.scoringDB.Collection("public_gymnasts")
-	now := time.Now().Format(time.RFC3339)
-
-	err := r.withRetry(ctx, func() error {
-		_, err := collection.UpdateOne(ctx,
-			bson.M{"championship": championship, "category": category, "rut": gymnastRut},
-			bson.M{"$set": bson.M{
-				"is_public":  false,
-				"updated_at": now,
-			}},
-			options.Update().SetUpsert(true))
-		return err
-	})
-	return now, err
+	return r.setGymnastVisibility(ctx, championship, category, gymnastRut, false)
 }
 
 // SetPublicAllGymnasts marks all gymnasts in a championship as public.
 func (r *Repository) SetPublicAllGymnasts(ctx context.Context, championship string) (int32, error) {
-	collection := r.scoringDB.Collection("public_gymnasts")
-	now := time.Now().Format(time.RFC3339)
-
-	var modifiedCount int64
-	err := r.withRetry(ctx, func() error {
-		result, err := collection.UpdateMany(ctx,
-			bson.M{"championship": championship},
-			bson.M{"$set": bson.M{
-				"is_public":  true,
-				"updated_at": now,
-			}})
+	categories, err := r.client.Database(championship).ListCollectionNames(ctx, bson.M{})
+	if err != nil {
+		return 0, err
+	}
+	var affected int32
+	for _, category := range categories {
+		docs, err := r.GetAllGymnasts(ctx, championship, category)
 		if err != nil {
-			return err
+			return affected, err
 		}
-		modifiedCount = result.ModifiedCount
-		return nil
-	})
-	return int32(modifiedCount), err
+		for _, doc := range docs {
+			if _, err := r.setGymnastVisibility(ctx, championship, category, doc.GymnastRut, true); err != nil {
+				return affected, err
+			}
+			affected++
+		}
+	}
+	return affected, nil
 }
 
 // GetPublicRuts retrieves RUTs of public gymnasts for a championship/category.
@@ -370,4 +471,71 @@ func (r *Repository) GetPublicRuts(ctx context.Context, championship, category s
 // Ping checks if MongoDB is reachable.
 func (r *Repository) Ping(ctx context.Context) error {
 	return r.client.Ping(ctx, nil)
+}
+
+func (r *Repository) setGymnastVisibility(
+	ctx context.Context,
+	championship string,
+	category string,
+	gymnastRut string,
+	isPublic bool,
+) (string, error) {
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	aggregateID := championship + ":" + category + ":" + gymnastRut
+	event, err := messaging.NewOutboxEvent(
+		ctx,
+		"scoring-service",
+		messaging.ScoringTopic,
+		aggregateID,
+		"gimnasia.scoring.result-visibility-changed",
+		"scorecard",
+		aggregateID,
+		&events.ResultVisibilityChanged{
+			ChampionshipId: championship,
+			Category:       category,
+			GymnastRut:     gymnastRut,
+			IsPublic:       isPublic,
+			UpdatedAt:      now,
+		},
+	)
+	if err != nil {
+		return "", err
+	}
+	err = r.runTransaction(ctx, func(sc mongo.SessionContext) error {
+		_, err := r.scoringDB.Collection("public_gymnasts").UpdateOne(
+			sc,
+			bson.M{"championship": championship, "category": category, "rut": gymnastRut},
+			bson.M{"$set": bson.M{
+				"championship": championship,
+				"category":     category,
+				"rut":          gymnastRut,
+				"is_public":    isPublic,
+				"updated_at":   now,
+			}},
+			options.Update().SetUpsert(true),
+		)
+		if err != nil {
+			return err
+		}
+		return messaging.InsertOutbox(sc, r.scoringDB, event)
+	})
+	return now, err
+}
+
+func (r *Repository) runTransaction(ctx context.Context, operation func(mongo.SessionContext) error) error {
+	session, err := r.client.StartSession()
+	if err != nil {
+		return err
+	}
+	defer session.EndSession(ctx)
+
+	return r.withRetry(ctx, func() error {
+		_, err := session.WithTransaction(ctx, func(sc mongo.SessionContext) (interface{}, error) {
+			if err := operation(sc); err != nil {
+				return nil, err
+			}
+			return nil, nil
+		})
+		return err
+	})
 }

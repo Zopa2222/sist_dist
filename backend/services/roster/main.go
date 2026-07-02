@@ -8,10 +8,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"roster-service/internal/handler"
+	"roster-service/internal/messaging"
 	"roster-service/internal/metrics"
 	"roster-service/internal/repository"
 	"roster-service/internal/service"
@@ -20,6 +23,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
@@ -47,12 +51,16 @@ func main() {
 	dbHost := getEnv("DB_HOST", "localhost")
 	dbPort := getEnv("DB_PORT", "27017")
 	dbName := getEnv("DB_NAME", "roster_db")
+	dbReplicaSet := getEnv("DB_REPLICA_SET", "")
 
 	// Observabilidad: distributed tracing hacia Jaeger.
 	shutdownTracing := tracing.Init(context.Background(), ServiceName)
 	defer shutdownTracing()
 
 	mongoURI := fmt.Sprintf("mongodb://%s:%s", dbHost, dbPort)
+	if dbReplicaSet != "" {
+		mongoURI += "/?replicaSet=" + dbReplicaSet
+	}
 
 	// 2. Inicializar conexión a base de datos
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -69,11 +77,45 @@ func main() {
 	}
 
 	log.Println("Conectado a MongoDB")
+	if err := messaging.EnsureOutboxIndexes(ctx, client.Database(dbName)); err != nil {
+		log.Fatalf("Error creando índices de outbox: %v", err)
+	}
+	if _, err := client.Database(dbName).Collection("championships").Indexes().CreateOne(
+		ctx,
+		mongo.IndexModel{Keys: bson.D{{Key: "name", Value: 1}}, Options: options.Index().SetUnique(true)},
+	); err != nil {
+		log.Fatalf("Error creando índice de campeonatos: %v", err)
+	}
+	if _, err := client.Database(dbName).Collection("import_operations").Indexes().CreateOne(
+		ctx,
+		mongo.IndexModel{Keys: bson.D{{Key: "import_id", Value: 1}}, Options: options.Index().SetUnique(true)},
+	); err != nil {
+		log.Fatalf("Error creando índice de importaciones: %v", err)
+	}
 
 	// 3. Inicializar Capas (Inyección de Dependencias)
 	repo := repository.NewMongoRepository(client, client.Database(dbName))
 	svc := service.NewRosterService(repo)
 	hdl := handler.NewRosterHandler(svc)
+
+	relayCtx, stopRelay := context.WithCancel(context.Background())
+	defer stopRelay()
+	if strings.EqualFold(getEnv("KAFKA_ENABLED", "false"), "true") {
+		intervalMS, _ := strconv.Atoi(getEnv("KAFKA_OUTBOX_POLL_INTERVAL_MS", "500"))
+		batchSize, _ := strconv.ParseInt(getEnv("KAFKA_OUTBOX_BATCH_SIZE", "100"), 10, 64)
+		relay, err := messaging.NewRelay(
+			client.Database(dbName),
+			strings.Split(getEnv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092"), ","),
+			"roster-service-outbox",
+			time.Duration(intervalMS)*time.Millisecond,
+			batchSize,
+		)
+		if err != nil {
+			log.Fatalf("Error creando Kafka relay: %v", err)
+		}
+		go relay.Run(relayCtx)
+		log.Println("Kafka outbox relay iniciado")
+	}
 
 	// 4. Servidor HTTP para métricas Prometheus
 	go func() {
@@ -133,6 +175,7 @@ func main() {
 	go func() {
 		<-sigCh
 		log.Println("Apagando servidor gRPC...")
+		stopRelay()
 		grpcServer.GracefulStop()
 	}()
 

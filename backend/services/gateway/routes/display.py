@@ -79,6 +79,7 @@ async def set_gymnast_display(
     championship: str = Query(...),
     category: str = Query(...),
     gymnast_rut: str = Query(...),
+    banca: int = Query(default=0),
 ):
     import scoring_pb2
 
@@ -90,6 +91,7 @@ async def set_gymnast_display(
                     championship=championship,
                     category=category,
                     gymnast_rut=gymnast_rut,
+                    banca=banca,
                 ),
                 timeout=5,
             ),
